@@ -85,6 +85,52 @@
   .pick input { display:none; }
   .pick input:checked + label { border-color:var(--pink); color:var(--txt); background:var(--card2); }
   .err { color:#ff9a9a; font-size:12px; }
+  /* tabs + task board */
+  .tabs { display:flex; gap:4px; }
+  .tabs button { background:none; border:0; color:var(--dim); font:inherit; font-weight:700; padding:4px 10px; border-radius:8px; cursor:pointer; }
+  .tabs button.on { color:var(--txt); background:var(--card2); }
+  #taskBadge { font-style:normal; background:var(--bad); color:#fff; font-size:11px; padding:0 6px; border-radius:99px; margin-left:2px; }
+  .view { flex:1; display:flex; flex-direction:column; min-height:0; }
+  .view[hidden] { display:none; }
+  .tbar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .filters { display:flex; gap:4px; flex-wrap:wrap; }
+  .filters button, .tbar > button, .tform button, .task button { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:99px; padding:3px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  .filters button.on { border-color:var(--pink); background:#3b2a45; }
+  .tbar > button, .tform button[type=submit], .task button.main { background:var(--pink); color:#2a1520; border-color:var(--pink); font-weight:700; }
+  .task button.warn { border-color:#e0a84a; color:#ffe2b0; }
+  .task button.danger { border-color:#ef5b5b88; color:#ff9a9a; }
+  .tform { display:flex; flex-direction:column; gap:6px; padding:10px 12px; border-bottom:1px solid var(--line); background:#ffffff05; }
+  .tform[hidden] { display:none; }
+  .tform .r2 { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .tform input, .tform select, .tform textarea, .task textarea { background:#1d1521; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font:inherit; font-size:13px; }
+  .tform input[name=title] { width:100%; }
+  .tform select[name=assignee] { flex:1; min-width:110px; }
+  .tform textarea, .task textarea { width:100%; resize:vertical; }
+  .tform button.ghost { background:none; }
+  .tlist { flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .tlist .none { color:var(--dim); text-align:center; margin:auto; font-size:13px; padding:20px; }
+  .task { flex:none; background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .tbar > button { white-space:nowrap; flex:none; }
+  .task.late { border-color:#ef5b5b99; }
+  .task.st-done { opacity:.6; }
+  .task .head { cursor:pointer; }
+  .task .r1 { display:flex; gap:6px; align-items:flex-start; }
+  .task .ttl { flex:1; font-weight:600; word-break:break-word; }
+  .pri { background:#5a2030; color:#ffb0b0; font-size:11px; padding:1px 6px; border-radius:6px; white-space:nowrap; }
+  .tst { font-size:11px; padding:1px 7px; border-radius:99px; white-space:nowrap; background:#ffffff12; }
+  .tst.st-review { background:#4a3420; color:#ffe2b0; }
+  .tst.st-doing { background:#20354a; color:#b0d8ff; }
+  .tst.st-done { background:#1f3a2c; color:#a8f0c8; }
+  .task .r2 { display:flex; gap:6px; align-items:center; font-size:12px; color:var(--dim); margin-top:4px; flex-wrap:wrap; }
+  .task .r2 img { width:20px; height:20px; image-rendering:pixelated; }
+  .task .late-txt { color:#ff8a8a; font-weight:600; }
+  .task .body { margin-top:8px; border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  .task .desc { white-space:pre-wrap; word-break:break-word; }
+  .task .cm { font-size:12px; } .task .cm b { margin-right:4px; } .task .cm span { color:var(--dim); margin-left:4px; font-size:11px; }
+  .task .acts { display:flex; gap:6px; flex-wrap:wrap; }
+  .tbadge { position:absolute; transform:translate(-50%,-50%); background:#2d2130; color:#fff; border:2px solid #fff; border-radius:99px;
+            font:700 max(8px, calc(11px * var(--k)))/1 system-ui, sans-serif; padding:calc(2px * var(--k)) calc(6px * var(--k)); pointer-events:none; }
+  .tbadge.late { background:#d8344a; }
   .compose .stbar { display:flex; gap:4px; flex-wrap:wrap; }
   .compose .stbar button { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:99px; padding:3px 10px; font-size:12px; font-weight:500; }
   .compose .stbar button:hover { border-color:#e8879f88; }
@@ -132,10 +178,26 @@
   </div>
   <div class="chatwrap">
     <div class="chat">
-      <h2>💬 แชททีม <span id="chatState"></span></h2>
-      <div class="online" id="online"></div>
-      <div class="msgs" id="msgs"><div class="none">ยังไม่มีข้อความ ทักทายกันเลย 👋</div></div>
-      <div class="compose" id="compose"></div>
+      <h2><span class="tabs"><button data-tab="chat" class="on">💬 แชททีม</button><button data-tab="tasks">📋 งาน <i id="taskBadge" hidden></i></button></span> <span id="chatState"></span></h2>
+      <div class="view" id="chatView">
+        <div class="online" id="online"></div>
+        <div class="msgs" id="msgs"><div class="none">ยังไม่มีข้อความ ทักทายกันเลย 👋</div></div>
+        <div class="compose" id="compose"></div>
+      </div>
+      <div class="view" id="taskView" hidden>
+        <div class="tbar"><div class="filters" id="tFilters"></div><button id="newTaskBtn" hidden>+ สั่งงาน</button></div>
+        <form class="tform" id="newTask" hidden>
+          <input type="text" name="title" maxlength="120" placeholder="ชื่องาน เช่น ทำรายงานยอดขายเดือนนี้" required>
+          <div class="r2">
+            <select name="assignee" required></select>
+            <select name="priority"><option value="normal">ปกติ</option><option value="urgent">🔥 ด่วน</option></select>
+            <input type="date" name="due" title="กำหนดส่ง">
+          </div>
+          <textarea name="desc" rows="3" maxlength="2000" placeholder="รายละเอียด / ลิงก์ไฟล์ (ไม่ใส่ก็ได้)"></textarea>
+          <div class="r2"><button type="submit">สั่งงาน</button><button type="button" class="ghost" id="cancelTask">ยกเลิก</button><span class="err" id="tErr"></span></div>
+        </form>
+        <div class="tlist" id="tlist"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -646,7 +708,12 @@ function layoutLabels() {
 const SAY_MS = 10000;
 const said = {};   // seat -> { text, name, at }
 function renderBubbles() {
-  ov.querySelectorAll(".bubble").forEach(b => b.remove());
+  ov.querySelectorAll(".bubble,.tbadge").forEach(b => b.remove());
+  // open tasks per desk: 📋 n stuck on the back of the monitor (red when something is overdue)
+  for (const [id, c] of Object.entries(taskCountBySeat())) {
+    const h = HEADS[id]; if (!h) continue;
+    ov.insertAdjacentHTML("beforeend", `<div class="tbadge${c.late ? " late" : ""}" style="${pct(h.hx, h.hy + 38)}" title="งานค้าง ${c.n} งาน">📋${c.n}</div>`);
+  }
   for (const id of SEAT_ORDER) {
     const h = HEADS[id]; if (!h) continue;
     const m = assignments[id];
@@ -907,6 +974,156 @@ fit();
 window.addEventListener("resize", () => { fit(); render(); renderBubbles(); });
 render();
 refresh();
+// =====================================================================
+//  Task board (📋 งาน): yuyu (TASK_ADMINS) assigns, the assignee accepts and submits,
+//  the assigner checks and closes or sends it back.
+// =====================================================================
+const TASK_STATUS = { new:"🆕 ใหม่", doing:"🔨 กำลังทำ", review:"📤 รอตรวจ", done:"✅ ปิดแล้ว" };
+let T = { tasks: [], me: "", admin: false, people: [], today: "" };
+let tFilter = null, tOpen = null, tShowDone = false, tLoaded = false;
+const tView = document.getElementById("taskView"), cView = document.getElementById("chatView");
+const thaiDateShort = d => { try { return new Date(d + "T00:00:00+07:00").toLocaleDateString("th-TH", { day:"numeric", month:"short", timeZone:"Asia/Bangkok" }); } catch { return d; } };
+const seatOfLogin = l => (T.people.find(p => p.login === l) || {}).seat || "";
+const isLate = t => t.due && t.status !== "done" && t.due < T.today;
+
+function taskCountBySeat() {
+  const out = {};
+  for (const t of T.tasks) {
+    if (t.status === "done") continue;
+    const s = seatOfLogin(t.assignee); if (!s) continue;
+    out[s] = out[s] || { n: 0, late: false };
+    out[s].n++; if (isLate(t)) out[s].late = true;
+  }
+  return out;
+}
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  const tasksTab = b.dataset.tab === "tasks";
+  tView.hidden = !tasksTab; cView.hidden = tasksTab;
+  if (tasksTab) loadTasks();
+});
+
+async function loadTasks() {
+  try {
+    const r = await fetch("/api/tasks");
+    if (!r.ok) throw new Error();
+    T = await r.json();
+    if (!tFilter) tFilter = T.admin ? "given" : "mine";
+    tLoaded = true;
+  } catch {}
+  renderTasks(); renderBubbles();
+}
+
+function renderTasks() {
+  // badge on the tab: my open tasks (+ tasks waiting for my review)
+  const todo = T.tasks.filter(t => (t.assignee === T.me && (t.status === "new" || t.status === "doing")) || (T.admin && t.by === T.me && t.status === "review")).length;
+  const badge = document.getElementById("taskBadge");
+  badge.hidden = !todo; badge.textContent = todo;
+
+  const list = document.getElementById("tlist");
+  if (!tLoaded) { list.innerHTML = `<div class="none">โหลดงานไม่ได้</div>`; return; }
+  if (!T.me) { list.innerHTML = `<div class="none">ต้อง login ด้วยบัญชีของตัวเองถึงจะใช้บอร์ดงานได้</div>`; return; }
+
+  const filters = [["mine", "งานของฉัน"], ...(T.admin ? [["given", "ที่ฉันสั่ง"]] : []), ["all", "ทั้งหมด"]];
+  const fEl = document.getElementById("tFilters");
+  fEl.innerHTML = filters.map(([k, v]) => `<button data-f="${k}" class="${tFilter === k ? "on" : ""}">${v}</button>`).join("")
+    + `<button data-f="done" class="${tShowDone ? "on" : ""}">${tShowDone ? "ซ่อน" : "แสดง"}งานที่ปิดแล้ว</button>`;
+  fEl.querySelectorAll("button").forEach(b => b.onclick = () => {
+    if (b.dataset.f === "done") tShowDone = !tShowDone; else tFilter = b.dataset.f;
+    renderTasks();
+  });
+  document.getElementById("newTaskBtn").hidden = !T.admin;
+
+  // keep a half-typed comment, its focus and the scroll position across refreshes
+  const oldBox = list.querySelector(".task textarea");
+  const keep = oldBox && { id: oldBox.closest(".task").dataset.id, v: oldBox.value, f: document.activeElement === oldBox };
+  const scroll = list.scrollTop;
+
+  const order = { review:0, new:1, doing:2, done:3 };
+  const shown = T.tasks
+    .filter(t => tFilter === "mine" ? t.assignee === T.me : tFilter === "given" ? t.by === T.me : true)
+    .filter(t => tShowDone || t.status !== "done")
+    .sort((a, b) => order[a.status] - order[b.status] || (b.priority === "urgent") - (a.priority === "urgent")
+                   || (a.due || "9999") .localeCompare(b.due || "9999") || b.created - a.created);
+  list.innerHTML = shown.length ? shown.map(taskCard).join("")
+    : `<div class="none">${tFilter === "mine" ? "ยังไม่มีงานที่ได้รับ 🎉" : "ยังไม่มีงาน"}</div>`;
+  list.scrollTop = scroll;
+  if (keep) {
+    const box = list.querySelector(`.task[data-id="${keep.id}"] textarea`);
+    if (box) { box.value = keep.v; if (keep.f) { box.focus(); box.selectionStart = box.selectionEnd = box.value.length; } }
+  }
+
+  list.querySelectorAll(".task .head").forEach(h => h.onclick = () => {
+    const id = Number(h.parentElement.dataset.id);
+    tOpen = tOpen === id ? null : id; renderTasks();
+  });
+  list.querySelectorAll(".task button[data-act]").forEach(b => b.onclick = () => taskAction(Number(b.closest(".task").dataset.id), b.dataset.act));
+}
+
+function taskCard(t) {
+  const late = isLate(t), open = tOpen === t.id, mine = t.assignee === T.me;
+  const acts = [];
+  if (mine && t.status === "new") acts.push(["accept", "🔨 รับงาน", "main"]);
+  if (mine && (t.status === "new" || t.status === "doing")) acts.push(["submit", "📤 ส่งงาน (เสร็จแล้ว)", t.status === "doing" ? "main" : ""]);
+  if (T.admin && t.status === "review") acts.push(["close", "✅ ตรวจผ่าน ปิดงาน", "main"], ["sendback", "↩️ ส่งกลับแก้", "warn"]);
+  if (T.admin && (t.status === "new" || t.status === "doing")) acts.push(["close", "✅ ปิดงาน", ""]);
+  if (T.admin && t.status === "done") acts.push(["reopen", "🔁 เปิดใหม่", ""]);
+  if (T.admin) acts.push(["delete", "🗑 ลบ", "danger"]);
+  const canTalk = T.admin || mine;
+  return `<div class="task st-${t.status}${late ? " late" : ""}" data-id="${t.id}">
+    <div class="head">
+      <div class="r1">${t.priority === "urgent" ? `<span class="pri">🔥 ด่วน</span>` : ""}<span class="ttl">${esc(t.title)}</span><span class="tst st-${t.status}">${TASK_STATUS[t.status]}</span></div>
+      <div class="r2"><img src="${catIcon(seatOfLogin(t.assignee), t.assignee)}" alt=""><b>${esc(t.assignee)}</b> · สั่งโดย ${esc(t.by)}
+        ${t.due ? ` · <span class="${late ? "late-txt" : ""}">ส่ง ${thaiDateShort(t.due)}${late ? " (เลยกำหนด)" : ""}</span>` : ""}
+        ${t.comments.length ? ` · 💬 ${t.comments.length}` : ""}</div>
+    </div>
+    ${open ? `<div class="body">
+      ${t.desc ? `<div class="desc">${esc(t.desc)}</div>` : ""}
+      ${t.comments.map(c => `<div class="cm"><b>${esc(c.by)}</b>${esc(c.text)}<span>${fmtTime(c.t)}</span></div>`).join("")}
+      ${canTalk ? `<textarea rows="2" maxlength="1000" placeholder="คอมเมนต์ / หมายเหตุ (ใส่แล้วกดปุ่มด้านล่าง)"></textarea>` : ""}
+      <div class="acts">${acts.map(([a, l, c]) => `<button data-act="${a}" class="${c}">${l}</button>`).join("")}${canTalk ? `<button data-act="comment">💬 คอมเมนต์</button>` : ""}</div>
+    </div>` : ""}
+  </div>`;
+}
+
+async function taskAction(id, act) {
+  const box = document.querySelector(`.task[data-id="${id}"] textarea`);
+  const text = box ? box.value.trim() : "";
+  if (act === "delete" && !confirm("ลบงานนี้ทิ้งเลยใช่ไหม?")) return;
+  if (act === "comment" && !text) return box && box.focus();
+  try {
+    const r = await fetch(`/api/tasks/${id}/${act}`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ text }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "error");
+  } catch (e) { alert("ทำไม่สำเร็จ: " + e.message); }
+  await loadTasks(); pollChat();
+}
+
+// new task form (only for TASK_ADMINS)
+const tForm = document.getElementById("newTask");
+document.getElementById("newTaskBtn").onclick = () => {
+  tForm.hidden = !tForm.hidden;
+  if (!tForm.hidden) {
+    tForm.assignee.innerHTML = `<option value="">— สั่งให้ใคร —</option>` + T.people
+      .map(p => `<option value="${esc(p.login)}">${esc(p.login)}${p.seat ? ` (โต๊ะ ${p.seat})` : ""}</option>`).join("");
+    tForm.due.min = T.today;
+    tForm.title.focus();
+  }
+};
+document.getElementById("cancelTask").onclick = () => { tForm.hidden = true; tForm.reset(); };
+tForm.onsubmit = async e => {
+  e.preventDefault();
+  const err = document.getElementById("tErr"); err.textContent = "";
+  if (!tForm.assignee.value) { err.textContent = "เลือกคนรับงานก่อน"; return; }
+  const body = { title: tForm.title.value, assignee: tForm.assignee.value, priority: tForm.priority.value, due: tForm.due.value, desc: tForm.desc.value };
+  try {
+    const r = await fetch("/api/tasks", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "error");
+    tForm.reset(); tForm.hidden = true; tFilter = "given";
+  } catch (e2) { err.textContent = "สั่งงานไม่สำเร็จ: " + e2.message; return; }
+  await loadTasks(); pollChat();
+};
+
 function logout() {
   localStorage.removeItem("om-me");      // chat name; the PC's shortcut key (om-dev) stays
   location.href = "/logout?t=" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -925,6 +1142,8 @@ whoami().then(() => {
 });
 setInterval(refresh, DEMO ? 2000 : 5000);
 setInterval(pollChat, 2000);
+loadTasks();
+setInterval(loadTasks, 5000);
 setInterval(render, 150);
 </script>
 </body>
