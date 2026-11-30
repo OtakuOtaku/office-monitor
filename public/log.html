@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log · Office</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+  :root { --bg:#1c1420; --card:#271d2b; --card2:#33263a; --line:#3d2f43; --txt:#f1e9ee; --dim:#a596a6; --pink:#e8879f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui, "Noto Sans Thai", sans-serif; }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  header a { color:#f3b6c8; text-decoration:none; }
+  h1 { font-size:18px; margin:0; }
+  .live { margin-left:auto; color:var(--dim); font-size:12px; }
+  main { max-width:900px; margin:0 auto; padding:16px; }
+  .bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .bar button, .bar select { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:99px; padding:5px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  .bar button.on { border-color:var(--pink); background:#3b2a45; }
+  .bar select { border-radius:8px; margin-left:auto; }
+  .day { color:var(--dim); font-size:12px; font-weight:700; margin:16px 0 6px; padding-left:4px; }
+  .row { display:grid; grid-template-columns:52px 30px minmax(90px, 150px) 1fr; gap:8px; align-items:center; background:var(--card); border:1px solid var(--line);
+         border-radius:10px; padding:6px 10px; margin-bottom:4px; }
+  .row .tm { color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; }
+  .row img { width:28px; height:28px; image-rendering:pixelated; }
+  .row .nm { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .nm small { color:var(--dim); font-weight:400; }
+  .row .tx { word-break:break-word; }
+  .row.k-task { border-left:3px solid #7fb2ff; } .row.k-status { border-left:3px solid #f5b942; }
+  .row.k-shop { border-left:3px solid #e8879f; } .row.k-stars { border-left:3px solid #ffd36b; }
+  .none { color:var(--dim); text-align:center; padding:40px; }
+  @media (max-width:600px) { .row { grid-template-columns:44px 26px 1fr; } .row .tx { grid-column:1 / 4; padding-left:4px; } }
+</style>
+</head>
+<body>
+<header><a href="/">← กลับไปออฟฟิศ</a><h1>📜 Log การทำงาน</h1><span class="live" id="live"></span></header>
+<main>
+  <div class="bar" id="bar">
+    <button data-k="" class="on">ทั้งหมด</button>
+    <button data-k="status">🟡 สถานะ</button>
+    <button data-k="task">📋 งาน</button>
+    <button data-k="shop">🛍️ ร้านค้า</button>
+    <button data-k="stars">⭐ ดาว</button>
+    <select id="who"><option value="">ทุกคน</option></select>
+  </div>
+  <div id="list"><div class="none">กำลังโหลด…</div></div>
+</main>
+<script src="/cats.js"></script>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+let kind = "", who = "", lastHtml = "";
+const thai = (t, o) => new Date(t).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", ...o });
+document.querySelectorAll("#bar button").forEach(b => b.onclick = () => {
+  kind = b.dataset.k; document.querySelectorAll("#bar button").forEach(x => x.classList.toggle("on", x === b)); load();
+});
+document.getElementById("who").onchange = e => { who = e.target.value; load(); };
+
+async function load() {
+  const r = await fetch("/api/admin/log?" + new URLSearchParams({ kind, user: who }));
+  if (r.status === 401 || r.status === 403) return (location.href = "/");
+  const j = await r.json();
+  const byName = Object.fromEntries(j.users.map(u => [u.username, u]));
+  const sel = document.getElementById("who");
+  if (sel.options.length === 1) sel.insertAdjacentHTML("beforeend", j.users.map(u => `<option value="${esc(u.username)}">${esc(u.name)}</option>`).join(""));
+  let day = "", html = "";
+  for (const e of j.entries) {
+    const d = thai(e.t, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    if (d !== day) { day = d; html += `<div class="day">${d}</div>`; }
+    const u = byName[e.user] || { name: e.user, cat: "cream" };
+    html += `<div class="row k-${e.kind}"><span class="tm">${thai(e.t, { hour: "2-digit", minute: "2-digit" })}</span>
+      <img src="${catIcon(u.cat, u.wear)}" alt=""><span class="nm">${esc(u.name)}${u.seat ? ` <small>โต๊ะ ${u.seat}</small>` : ""}</span><span class="tx">${esc(e.text)}</span></div>`;
+  }
+  html = html || `<div class="none">ยังไม่มีรายการ</div>`;
+  if (html !== lastHtml) { document.getElementById("list").innerHTML = html; lastHtml = html; }
+  document.getElementById("live").textContent = "อัปเดตอัตโนมัติ · ล่าสุด " + thai(Date.now(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+load();
+setInterval(() => { if (!document.hidden) load(); }, 5000);
+</script>
+</body>
+</html>

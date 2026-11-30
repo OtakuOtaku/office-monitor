@@ -508,43 +508,28 @@ function monitorBack(x, y, w, glow, body = "#3d3541") {
   cube(x + w / 2 - 0.06, y + 0.02, 0.12, 0.08, 6, 30, shade(body, 0.1));    // stand
   cube(x, y, w, 0.09, 24, 34, body);
   if (glow) poly([iso(x, y, 58), iso(x + w, y, 58), iso(x + w, y + 0.09, 58), iso(x, y + 0.09, 58)], glow, glow, 2);
-  if (glow && glow !== SCREEN_IDLE) { screenGlow(x, y, w, 58, glow); neonLoop(x, y + 0.09, w, glow); }
+  screenFace(x, y + 0.09, w, 34, 58, glow);
 }
-// moving light on a working screen: a soft pulsing glow above it and a bright spot running along the top edge
-const SCREEN_IDLE = "#d7dfef";            // screen of someone with the app in the background: no moving light
-function screenGlow(x, y, w, z, glow) {
-  const t = Date.now() / 1500 + x * 0.37;   // every desk at its own pace
-  g.save(); g.globalAlpha = 0.16 + 0.08 * Math.sin(t * 4);
-  poly([iso(x - 0.06, y, z), iso(x + w + 0.06, y, z), iso(x + w + 0.06, y, z + 10), iso(x - 0.06, y, z + 10)], glow);
-  g.globalAlpha = 0.1 + 0.05 * Math.sin(t * 4);
-  poly([iso(x - 0.12, y, z), iso(x + w + 0.12, y, z), iso(x + w + 0.12, y, z + 18), iso(x - 0.12, y, z + 18)], glow);
-  g.restore();
-  const a = x + (t % 1) * (w - 0.28);
-  poly([iso(a, y, z), iso(a + 0.28, y, z), iso(a + 0.28, y + 0.09, z), iso(a, y + 0.09, z)], "#ffffff", "rgba(255,255,255,.95)", 2.4);
-}
-// neon light running round the edge of the screen's back (the side we see), with a fading tail
-function neonLoop(x, y, w, glow, z0 = 35, z1 = 57) {
-  const Wp = w * 36, Hp = z1 - z0, L = 2 * (Wp + Hp);                    // rough on-screen lengths of the four edges
-  const at = d => {
-    d = ((d % L) + L) % L;
-    if (d < Wp) return iso(x + d / Wp * w, y, z0);                      // bottom, left to right
-    d -= Wp; if (d < Hp) return iso(x + w, y, z0 + d);                  // up the right side
-    d -= Hp; if (d < Wp) return iso(x + w - d / Wp * w, y, z1);         // top, right to left
-    d -= Wp; return iso(x, y, z1 - d);                                  // down the left side
-  };
-  g.save();
-  g.globalAlpha = 0.4; g.strokeStyle = glow; g.lineWidth = 1;
-  g.beginPath(); [[x, z0], [x + w, z0], [x + w, z1], [x, z1]].forEach(([a, z], i) => i ? g.lineTo(...iso(a, y, z)) : g.moveTo(...iso(a, y, z))); g.closePath(); g.stroke();
-  g.lineCap = "round"; g.shadowColor = glow; g.shadowBlur = 7 * K;
-  const head = Date.now() / 7 + x * 97;                                  // every desk at its own place on the loop
-  for (const start of [head, head + L / 2]) {
-    for (let i = 0; i < 12; i++) {
-      const p0 = at(start - i * 3), p1 = at(start - i * 3 - 3.2);
-      g.globalAlpha = 1 - i / 12; g.lineWidth = 2.6 - i * 0.12; g.strokeStyle = i < 2 ? "#ffffff" : glow;
-      g.beginPath(); g.moveTo(...p0); g.lineTo(...p1); g.stroke();
-    }
+// the screen we see: lit with lines of text, a blue highlight runs down them line by line (like the user's picture).
+// glow: null = off, SCREEN_IDLE = app in the background (dim, still), any other colour = working (that colour is the highlight)
+const SCREEN_IDLE = "#d7dfef";
+function screenFace(x, y, w, z0, z1, glow) {
+  if (!glow) return;
+  const quad = (a, b, za, zb, c) => poly([iso(a, y, za), iso(b, y, za), iso(b, y, zb), iso(a, y, zb)], c);
+  const m = Math.min(0.06, w * 0.06), zm = 2.2, idle = glow === SCREEN_IDLE;
+  quad(x + m, x + w - m, z0 + zm, z1 - zm, idle ? "#c3cbdd" : "#f5f7fc");
+  const rows = z1 - z0 > 20 ? 6 : 4, rh = (z1 - z0 - 2 * zm) / rows, inner = w - 2 * m - 0.1;
+  const t = Date.now() / 650 + x * 1.37, step = Math.floor(t), cur = step % rows;
+  for (let i = 0; i < rows; i++) {
+    const zc = z1 - zm - (i + 0.5) * rh;
+    const seed = Math.abs(Math.sin((i + (idle ? 0 : Math.floor(step / rows)) * 7.13 + x * 3.7) * 9301.7));   // lines change each pass
+    const indent = Math.floor(seed * 7) % 3 * 0.1, len = 0.35 + (seed * 13 % 1) * 0.6;
+    const hi = !idle && i === cur;
+    if (hi) quad(x + m, x + w - m, zc - rh * 0.5, zc + rh * 0.5, "rgba(127,178,255,.30)");
+    const x0 = x + m + 0.05 + indent * inner, x1 = x0 + (inner - indent * inner) * len;
+    quad(x0, x1, zc - rh * 0.2, zc + rh * 0.2, hi ? glow : idle ? "#a9b2c6" : "#b9c2d4");
+    if (hi && Math.floor(Date.now() / 400) % 2) quad(x1 + 0.03, x1 + 0.06, zc - rh * 0.32, zc + rh * 0.32, "#2b2b3a");   // blinking cursor
   }
-  g.restore();
 }
 
 function drawSeat(id) {
@@ -601,7 +586,7 @@ function drawPC(kind, x, y, glow) {
     const logo = glow ? "#ff8fb3" : "#b9bcc6";
     blob(x + 0.9, y + 0.4, 38, 2.6, logo); for (const [dx, dz] of [[-0.09, 5], [0, 6.5], [0.09, 5]]) blob(x + 0.9 + dx, y + 0.4, 38 + dz, 1.2, logo);
     if (glow) poly([iso(x + 0.45, y + 0.34, 49), iso(x + 1.35, y + 0.34, 49), iso(x + 1.35, y + 0.4, 49), iso(x + 0.45, y + 0.4, 49)], glow, glow, 1.5);
-    if (glow && glow !== SCREEN_IDLE) { screenGlow(x + 0.45, y + 0.34, 0.9, 49, glow); neonLoop(x + 0.45, y + 0.4, 0.9, glow, 32, 48); }
+    screenFace(x + 0.45, y + 0.4, 0.9, 32, 48, glow);
     return;
   }
   const gaming = kind === "gaming_pc";
@@ -1064,7 +1049,7 @@ function renderHeader() {
   const acc = document.getElementById("account");
   const html = `<img src="${icon(ME)}" alt=""><b class="nm">${esc(ME.name)}</b>${ME.seat ? `<span class="nm">· โต๊ะ ${ME.seat} ·</span>` : ""}<button id="shopBtn" class="pts" title="ห้องแต่งตัว: แลกดาวเป็นของแต่งแมว">⭐ ${ME.points}<span class="lbl"> · 🎀 แต่งตัว</span></button>
     <button id="ntBtn" title="การแจ้งเตือน">${PUSH_ON ? "🔔" : "🔕"}<span class="lbl"> แจ้งเตือน</span></button>
-    ${ME.role === "admin" ? `<a href="/admin" title="หลังบ้าน">⚙️<span class="lbl"> หลังบ้าน</span></a>` : ""}
+    ${ME.role === "admin" ? `<a href="/log" title="Log การทำงาน">📜<span class="lbl"> Log</span></a><a href="/admin" title="หลังบ้าน">⚙️<span class="lbl"> หลังบ้าน</span></a>` : ""}
     <button id="pwBtn" title="เปลี่ยนรหัส">🔑<span class="lbl"> เปลี่ยนรหัส</span></button><button id="outBtn" title="ออกจากระบบ">🚪<span class="lbl"> ออกจากระบบ</span></button>`;
   if (acc.dataset.html !== html) {
     acc.innerHTML = html; acc.dataset.html = html;

@@ -195,6 +195,31 @@ function addChat(msg) {
   return msg;
 }
 
+// activity log (admins only, /log page): status changes, task steps, shop, stars. The chat only has what people type.
+// { id, t, user, kind: "status"|"task"|"shop"|"stars", text, to? }  to = only these people (and admins among them) see it
+const LOG_MAX = 3000;
+const activity = arr(loadData("log.json", []));
+let logSeq = activity.reduce((mx, e) => Math.max(mx, e.id || 0), 0);
+const saveLog = () => saveData("log.json", () => activity);
+function addLog(entry) {
+  entry.id = ++logSeq;
+  entry.t = entry.t || Date.now();
+  activity.push(entry);
+  if (activity.length > LOG_MAX) activity.splice(0, activity.length - LOG_MAX);
+  saveLog();
+  return entry;
+}
+// move the old system lines out of the chat (they used to be mixed in)
+if (chat.some((m) => m.sys)) {
+  for (const m of chat.filter((x) => x.sys)) {
+    const kind = m.to ? (m.text.startsWith("🎁") ? "stars" : "task") : m.text.startsWith("🛍️") ? "shop" : "status";
+    addLog({ user: m.user || m.name, kind, text: m.text, t: m.t, ...(m.to ? { to: m.to } : {}) });
+  }
+  chat.splice(0, chat.length, ...chat.filter((m) => !m.sys));
+  saveData("chat.json", () => chat);
+  console.log("Moved system lines from the chat to the activity log");
+}
+
 const STATUS_LABELS = { lunch: "🍚 ไปทานข้าว", toilet: "🚻 เข้าห้องน้ำ", meeting: "📞 ประชุม", out: "🚗 ออกไปข้างนอก", wfh: "🏠 WFH",
                         vacation: "🏖️ ลาพักร้อน", sick: "🏥 ลาป่วย", server: "🖥️ ห้อง Server", dept: "🏢 ไปแผนก" };
 // rooms in the department building (status "dept" + place). Admins edit the list in หลังบ้าน; saved in depts.json.
@@ -378,6 +403,10 @@ const server = http.createServer((req, res) => {
   // ---- pages ----
   if (req.method === "GET" && p === "/cats.js") return sendFile(res, "cats.js", "application/javascript; charset=utf-8");
   if (req.method === "GET" && (p === "/" || p === "/index.html")) return sendFile(res, me ? "index.html" : "login.html", "text/html; charset=utf-8");
+  if (req.method === "GET" && p === "/log") {
+    if (!me || me.role !== "admin") { res.writeHead(302, { Location: "/" }); return res.end(); }
+    return sendFile(res, "log.html", "text/html; charset=utf-8");
+  }
   if (req.method === "GET" && p === "/admin") {
     if (!me || me.role !== "admin") { res.writeHead(302, { Location: "/" }); return res.end(); }
     return sendFile(res, "admin.html", "text/html; charset=utf-8");
@@ -401,7 +430,7 @@ const server = http.createServer((req, res) => {
         return { ...publicUser(u), online, visible: online && pr.visible };
       }),
       // everyone only sees tasks they were given or manage, and task notes in the chat only reach the two people on the task (msg.to)
-      messages: (since ? chat.filter((m) => m.id > since) : chat.slice(-100)).filter((m) => !m.to || m.to.includes(me.username)),
+      messages: (since ? chat.filter((m) => m.id > since) : chat.slice(-100)).filter((m) => !m.sys),
       statuses: [...statuses.values()],
       tasks: tasks.filter((t) => t.assignee === me.username || canManage(t, me)),
       depts,
@@ -435,7 +464,7 @@ const server = http.createServer((req, res) => {
       const next = status ? { user: me.username, status, since: same ? prev.since : Date.now(), ...(place ? { place } : {}) } : null;
       if (next) statuses.set(me.username, next); else statuses.delete(me.username);
       saveStatuses();
-      if (!same && (prev || next)) addChat({ user: me.username, sys: true, text: next ? statusText(next) : "✅ กลับมาที่โต๊ะแล้ว" });
+      if (!same && (prev || next)) addLog({ user: me.username, kind: "status", text: next ? statusText(next) : "✅ กลับมาที่โต๊ะแล้ว" });
       send(res, 200, { ok: true });
     });
   }
@@ -495,7 +524,7 @@ const server = http.createServer((req, res) => {
       me.owned.push(it.key);
       me.wear = { ...(me.wear || {}), [it.slot]: it.key };   // put it on straight away
       saveUsers();
-      addChat({ user: me.username, sys: true, text: `🛍️ แลก "${it.name}" มาใส่แล้ว` });
+      addLog({ user: me.username, kind: "shop", text: `🛍️ แลก "${it.name}" (⭐${it.price})` });
       send(res, 200, { points: me.points, owned: me.owned, wear: me.wear });
     });
   }
@@ -525,7 +554,7 @@ const server = http.createServer((req, res) => {
       tasks.push(t);
       if (tasks.length > 2000) { const i = tasks.findIndex((x) => x.status === "done"); tasks.splice(i < 0 ? 0 : i, 1); }
       saveTasks();
-      addChat({ user: me.username, sys: true, to: [assignee, me.username], text: `📋 สั่งงาน "${t.title}" ให้ ${nameOf(assignee)}${due ? ` (ส่ง ${thaiDate(due)})` : ""}${t.priority === "urgent" ? " 🔥 ด่วน" : ""}` });
+      addLog({ user: me.username, kind: "task", to: [assignee, me.username], text: `📋 สั่งงาน "${t.title}" ให้ ${nameOf(assignee)}${due ? ` (ส่ง ${thaiDate(due)})` : ""}${t.priority === "urgent" ? " 🔥 ด่วน" : ""}` });
       if (assignee !== me.username) pushTo([assignee], ["task"], { title: `📋 งานใหม่จาก ${me.name}${t.priority === "urgent" ? " 🔥 ด่วน" : ""}`,
         body: t.title + (due ? ` · ส่ง ${thaiDate(due)}` : ""), url: "/?tab=tasks&task=" + t.id, tag: "task-" + t.id });
       send(res, 200, t);
@@ -537,7 +566,7 @@ const server = http.createServer((req, res) => {
       const t = tasks.find((x) => x.id === Number(tm[1]));
       if (!t) return send(res, 404, { error: "ไม่พบงาน" });
       const act = tm[2], mine = t.assignee === me.username, boss = canManage(t, me), text = str(b.text, 1000);
-      const note = (msg) => addChat({ user: me.username, sys: true, to: [t.assignee, t.by], text: msg });
+      const note = (msg) => addLog({ user: me.username, kind: "task", to: [t.assignee, t.by], text: msg });
       const award = (sign) => {                 // fixed points for the assignee when a task is closed
         const u = findUser(t.assignee); if (!u) return;
         if (sign > 0) { t.awarded = TASK_POINTS[t.priority] || 10; u.points = (u.points || 0) + t.awarded; }
@@ -584,6 +613,12 @@ const server = http.createServer((req, res) => {
   // ---- admin: people and permissions ----
   if (p.startsWith("/api/admin/")) {
     if (!admin) return send(res, 403, { error: "เฉพาะ admin" });
+    // activity log, newest first. Task lines that name people are only shown to admins who are one of them (like the task board)
+    if (req.method === "GET" && p === "/api/admin/log") {
+      const kind = url.searchParams.get("kind") || "", who = url.searchParams.get("user") || "", since = Number(url.searchParams.get("since")) || 0;
+      const list = activity.filter((e) => e.id > since && (!e.to || e.to.includes(me.username)) && (!kind || e.kind === kind) && (!who || e.user === who || (e.to || []).includes(who)));
+      return send(res, 200, { entries: list.slice(-400).reverse(), users: users.map((u) => ({ username: u.username, name: u.name, cat: u.cat, seat: u.seat, wear: u.wear || {} })) });
+    }
     if (req.method === "GET" && p === "/api/admin/users") return send(res, 200, { users: users.map(publicUser), seats: SEAT_COUNT, looks: CAT_LOOKS, me: me.username, depts, deptProps: DEPT_PROPS, deptMax: DEPT_MAX, shop: shopList() });
 
     // reward shop: rename, re-price, hide/show items. Items people already bought stay theirs.
@@ -672,7 +707,7 @@ const server = http.createServer((req, res) => {
         if (b.addPoints !== undefined && Number.isFinite(Number(b.addPoints))) {          // "+ ให้ดาว" box
           const n = Math.round(Number(b.addPoints));
           u.points = Math.max(0, (u.points || 0) + n);
-          if (n > 0) addChat({ user: me.username, sys: true, to: [u.username, me.username], text: `🎁 ให้ดาว ${nameOf(u.username)} +${n} ⭐` });
+          addLog({ user: me.username, kind: "stars", text: `🎁 ${n > 0 ? "ให้ดาว" : "หักดาว"} ${nameOf(u.username)} ${n > 0 ? "+" : ""}${n} ⭐ (เหลือ ⭐${u.points})` });
         }
         if (b.password) {
           if (String(b.password).length < 6) return send(res, 400, { error: "รหัสผ่านอย่างน้อย 6 ตัว" });
