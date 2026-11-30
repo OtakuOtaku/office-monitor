@@ -305,7 +305,7 @@
 
 <dialog id="shopDlg" class="shop">
   <div class="shead"><b>🎀 ห้องแต่งตัว</b><span class="bal">⭐ <span id="shopBal">0</span></span><button type="button" id="shopClose" title="ปิด">✕</button></div>
-  <div class="stage"><canvas id="shopCat" width="150" height="150"></canvas><div class="wearing" id="shopWearing"></div></div>
+  <div class="stage"><canvas id="shopCat" width="300" height="300"></canvas><div class="wearing" id="shopWearing"></div></div>
   <div class="stabs"><button type="button" data-v="shop" class="on">🛍️ ร้านค้า</button><button type="button" data-v="mine">👜 ของของฉัน</button></div>
   <div class="scats" id="shopCats"></div>
   <div class="sgrid" id="shopGrid"></div>
@@ -372,7 +372,9 @@ let PLACE_HEADS = [];  // cats away from their desk (meeting, lunch, toilet, hom
 const SERVER_OFF = [306, -98], DEPT_OFF = [446, 410], HOME_OFF = [-264, 395], MALL_OFF = [446, -44], BEACH_OFF = [-4, 450], SICK_OFF = [-294, 245];
 
 const cv = document.getElementById("cv");
-const g = cv.getContext("2d");
+let g = cv.getContext("2d");     // swapped briefly by deskScene() to draw shop previews with the same code
+let SHIFT = [0, 0];               // logical offset of the current drawing (previews); withPen needs it, the canvas transform has it
+const penXY = (sx, sy) => [(sx + SHIFT[0]) * K, (sy + SHIFT[1]) * K];
 const room = document.getElementById("room");
 const ov = document.getElementById("ov");
 let K = 1;   // device pixels per logical pixel
@@ -498,9 +500,9 @@ function chairAt(cx, cy, base = "#5d4a62", facing = "front") {
   if (facing === "front") cube(cx - 0.32, cy - 0.42, 0.64, 0.12, 28, 17, base);
   else cube(cx - 0.32, cy + 0.3, 0.64, 0.12, 28, 17, base);
 }
-function monitorBack(x, y, w, glow) {
-  cube(x + w / 2 - 0.06, y + 0.02, 0.12, 0.08, 6, 30, "#4a4350");           // stand
-  cube(x, y, w, 0.09, 24, 34, "#3d3541");
+function monitorBack(x, y, w, glow, body = "#3d3541") {
+  cube(x + w / 2 - 0.06, y + 0.02, 0.12, 0.08, 6, 30, shade(body, 0.1));    // stand
+  cube(x, y, w, 0.09, 24, 34, body);
   if (glow) poly([iso(x, y, 58), iso(x + w, y, 58), iso(x + w, y + 0.09, 58), iso(x, y + 0.09, 58)], glow, glow, 2);
 }
 
@@ -530,10 +532,12 @@ function drawSeat(id) {
   const bob = typing ? ((tick + Number(id)) % 4 < 2 ? 1 : 0) : a.dy;
   if (hasCat) withPen(g, hx * K, (hy + bob * 2) * K, 2 * K, () => drawCat(look, 0, 0, a.mood, u.wear));
 
+  const wear = (u && u.wear) || {};
+  if (wear.pc === "gaming_pc") gamingTower(x, y);                        // stands on the floor beside the desk
   deskAt(x, y, w, d);
-  cube(x + 0.25, y + 0.55, 0.9, 0.28, 2, 30, "#f6f1f4");                 // keyboard
   cube(x + 1.3, y + 0.65, 0.2, 0.2, 7, 30, look ? (look.fur === "#fbf6f7" ? "#f5a3bb" : look.fur) : "#d8c8d0");   // mug
-  monitorBack(x + 0.25, y + 0.3, 1.3, online ? (u.visible ? "#7fb2ff" : "#d7dfef") : null);
+  drawPC(wear.pc, x, y, online ? (u.visible ? "#7fb2ff" : "#d7dfef") : null);
+  drawDeco(wear.deco, x, y);
   cube(x + w - 0.25, y + d - 0.12, 0.12, 0.08, 3, 30, online ? "#3ecf8e" : "#8a7f88");      // LED
   if (away) {                                       // status icon where the cat would be
     g.font = "22px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
@@ -541,9 +545,95 @@ function drawSeat(id) {
     g.fillText(statusIcon(away), hx, hy + 4 + (tick % 20 < 10 ? 0 : -1));
   }
   withPen(g, hx * K, hy * K, 2 * K, () => {
-    if (hasCat && mood === "work") drawPaws(look, 13, typing, tick);
+    if (hasCat && mood === "work") drawPaws(look, PAW_TOP[wear.pc] || 13, typing, tick);
     if (hasCat && mood === "sleep") drawZzz(tick);
   });
+}
+
+// ---------- things on the desk, bought in the dressing room (slots "pc" and "deco") ----------
+const PAW_TOP = { notebook: 18 };            // where the paws hook over the screen (cat pixels below the head)
+const rgbNow = (shift = 0) => `hsl(${(Date.now() / 18 + shift) % 360},95%,62%)`;
+function drawPC(kind, x, y, glow) {
+  if (kind === "notebook") {                                            // laptop seen from behind: silver lid with a paw logo
+    cube(x + 0.45, y + 0.42, 0.9, 0.5, 2, 30, "#c9ccd6");
+    cube(x + 0.45, y + 0.34, 0.9, 0.06, 18, 31, "#e3e6ee");
+    const logo = glow ? "#ff8fb3" : "#b9bcc6";
+    blob(x + 0.9, y + 0.4, 38, 2.6, logo); for (const [dx, dz] of [[-0.09, 5], [0, 6.5], [0.09, 5]]) blob(x + 0.9 + dx, y + 0.4, 38 + dz, 1.2, logo);
+    if (glow) poly([iso(x + 0.45, y + 0.34, 49), iso(x + 1.35, y + 0.34, 49), iso(x + 1.35, y + 0.4, 49), iso(x + 0.45, y + 0.4, 49)], glow, glow, 1.5);
+    return;
+  }
+  const gaming = kind === "gaming_pc";
+  cube(x + 0.25, y + 0.55, 0.9, 0.28, 2, 30, gaming ? "#26262f" : "#f6f1f4");   // keyboard
+  if (gaming) { const k0 = iso(x + 0.25, y + 0.83, 30), k1 = iso(x + 1.15, y + 0.83, 30); g.strokeStyle = rgbNow(120); g.lineWidth = 1.5; g.beginPath(); g.moveTo(...k0); g.lineTo(...k1); g.stroke(); }
+  if (kind === "dual_monitor") { monitorBack(x + 0.02, y + 0.3, 0.85, glow); monitorBack(x + 0.93, y + 0.3, 0.85, glow); return; }
+  if (kind === "pink_monitor") { monitorBack(x + 0.25, y + 0.3, 1.3, glow, "#e8879f"); return; }
+  if (gaming) { monitorBack(x + 0.2, y + 0.3, 1.35, glow ? rgbNow() : null, "#26262f"); return; }
+  monitorBack(x + 0.25, y + 0.3, 1.3, glow);
+}
+function gamingTower(x, y) {                                            // PC case on the floor with a rainbow light strip
+  cube(x + 1.86, y + 0.25, 0.2, 0.6, 34, 0, "#22222b");
+  poly([iso(x + 2.06, y + 0.3, 4), iso(x + 2.06, y + 0.8, 4), iso(x + 2.06, y + 0.8, 30), iso(x + 2.06, y + 0.3, 30)], "#2e2e3a", rgbNow(), 2);
+  blob(x + 2.06, y + 0.55, 17, 4, rgbNow(200));
+}
+function drawDeco(kind, x, y) {
+  const X = x + 1.58, Y = y + 0.18, t = Date.now();
+  if (kind === "cactus") {
+    cube(X, Y, 0.18, 0.18, 6, 30, "#d9844a"); cube(X, Y, 0.18, 0.18, 1, 36, "#8a5a3c");
+    cube(X + 0.05, Y + 0.05, 0.08, 0.08, 17, 37, "#5fb06f"); cube(X - 0.02, Y + 0.07, 0.06, 0.05, 7, 43, "#5fb06f"); cube(X + 0.14, Y + 0.07, 0.06, 0.05, 6, 46, "#5fb06f");
+    blob(X + 0.09, Y + 0.09, 56, 2.2, "#ff8fb3");
+  }
+  if (kind === "coffee") {
+    cube(X, Y + 0.05, 0.17, 0.17, 9, 30, "#ffffff"); poly([iso(X, Y + 0.05, 39), iso(X + 0.17, Y + 0.05, 39), iso(X + 0.17, Y + 0.22, 39), iso(X, Y + 0.22, 39)], "#6b3f22");
+    cube(X + 0.17, Y + 0.1, 0.05, 0.06, 5, 32, "#ffffff");
+    g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.2;
+    for (let k = 0; k < 2; k++) {                                       // steam drifting up
+      const [sx, sy] = iso(X + 0.05 + k * 0.07, Y + 0.13, 41); g.beginPath();
+      for (let i = 0; i <= 12; i++) { const yy = sy - i, xx = sx + Math.sin(i / 2.5 + t / 300 + k * 2) * 1.6; i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }
+      g.stroke();
+    }
+  }
+  if (kind === "desk_lamp") {
+    poly([iso(X - 0.2, Y + 0.12, 52), iso(X + 0.12, Y + 0.12, 52), iso(X + 0.1, Y + 0.75, 30), iso(X - 0.55, Y + 0.75, 30)], "rgba(255,228,140,.25)");   // light
+    cube(X, Y, 0.2, 0.2, 2, 30, "#3d3541"); cube(X + 0.08, Y + 0.08, 0.04, 0.04, 24, 32, "#3d3541");
+    cube(X - 0.2, Y + 0.04, 0.3, 0.16, 7, 52, "#ffd36b"); blob(X - 0.06, Y + 0.12, 51, 2.4, "#fff6c8");
+  }
+  if (kind === "lucky_cat") {                                           // white beckoning cat, its paw waves
+    cube(X, Y, 0.22, 0.22, 3, 30, "#e0474c");
+    const [sx, sy] = iso(X + 0.11, Y + 0.11, 45), wave = Math.sin(t / 220) > 0 ? 2 : 0;
+    withPen(g, ...penXY(sx, sy), 0.5 * K, () => {
+      ell(0, 16, 9, 8, "#cdb6be"); ell(0, 16, 8, 7, "#fbf6f7");
+      drawCat(LOOKS.white, 0, 0, "work");
+      P(11, -6 - wave, 5, 8, "#cdb6be"); P(12, -5 - wave, 3, 6, "#ffffff");
+      ell(0, 18, 3, 3, "#ffd36b");
+    });
+  }
+  if (kind === "duck") {
+    blob(X + 0.1, Y + 0.12, 35, 5, "#e8b923"); blob(X + 0.1, Y + 0.12, 36, 4.4, "#ffd84d");
+    blob(X + 0.03, Y + 0.1, 43, 3.4, "#ffd84d");
+    blob(X - 0.04, Y + 0.12, 42, 1.6, "#ff9a3c");
+    const [ex, ey] = iso(X + 0.01, Y + 0.08, 45); g.fillStyle = "#2a2024"; g.fillRect(ex - 0.8, ey - 0.8, 1.6, 1.6);
+  }
+}
+// one desk drawn on its own canvas (shop previews): my cat in the chair, the desk, the computer and the desk decoration
+function deskScene(canvas, look, wear) {
+  const pg = g, pk = K, ps = SHIFT;
+  g = canvas.getContext("2d"); K = canvas.width / 150;
+  const [ax, ay] = iso(0.9, 0.3, 30);
+  SHIFT = [72 - ax, 98 - ay];
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height);
+  g.setTransform(K, 0, 0, K, SHIFT[0] * K, SHIFT[1] * K);
+  floorQuad(-0.5, -1.3, 2.9, 2.8, "#f7efe9", "rgba(120,80,90,.18)");
+  if (wear.pc === "gaming_pc") gamingTower(0, 0);
+  chairAt(0.9, -0.55);
+  const [hx, top] = iso(0.9, 0.3, 58), hy = top - 26;
+  withPen(g, ...penXY(hx, hy), 2 * K, () => drawCat(look, 0, 0, "work", wear));
+  deskAt(0, 0, 1.8, 1.1);
+  cube(1.3, 0.65, 0.2, 0.2, 7, 30, look.fur === "#fbf6f7" ? "#f5a3bb" : look.fur);
+  drawPC(wear.pc, 0, 0, "#7fb2ff");
+  drawDeco(wear.deco, 0, 0);
+  withPen(g, ...penXY(hx, hy), 2 * K, () => drawPaws(look, PAW_TOP[wear.pc] || 13, false, 0));
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g = pg; K = pk; SHIFT = ps;
 }
 
 // canteen (🍚 ไปทานข้าว): front-left of the office, 6 stools round a table
@@ -1254,7 +1344,14 @@ document.getElementById("pwForm").onsubmit = async e => {
 // =====================================================================
 //  Dressing room: buy accessories with stars, wear one per slot
 // =====================================================================
-const SLOT_NAMES = { head:"ศีรษะ", face:"ใบหน้า", neck:"คอ" };
+const SLOT_NAMES = { head:"ศีรษะ", face:"ใบหน้า", neck:"คอ", pc:"คอมพิวเตอร์", deco:"ของบนโต๊ะ" };
+const DESK_SLOTS = ["pc", "deco"];
+const DESK_ICONS = {};
+function deskIcon(key, slot) {                       // shop card picture of my desk with this item (cached)
+  const wear = { ...(ME.wear || {}), [slot]: key }, id = lookKeyOf(ME) + JSON.stringify(wear);
+  if (!DESK_ICONS[id]) { const c = document.createElement("canvas"); c.width = c.height = 200; deskScene(c, lookOf(ME), wear); DESK_ICONS[id] = c.toDataURL(); }
+  return DESK_ICONS[id];
+}
 const HAT_TOP = { bunny_ears:34, party_hat:33, witch_hat:38, crown:20, fedora:21, beret:17, headphones:18, beanie:16, cap:16 };   // how far each hat reaches above the head (cat pixels)
 const shopDlg = document.getElementById("shopDlg");
 let SHOP = [], shopView = "shop", shopSlot = "", shopSel = null;
@@ -1274,7 +1371,7 @@ function renderShop() {
   grid.innerHTML = list.length ? list.map(i => {
     const has = owned.includes(i.key), on = wear[i.slot] === i.key;
     return `<button type="button" class="card ${shopSel === i.key ? "sel" : ""}" data-k="${i.key}">
-      <img src="${itemIcon(lookKeyOf(ME), i.key)}" alt="">
+      <img src="${DESK_SLOTS.includes(i.slot) ? deskIcon(i.key, i.slot) : itemIcon(lookKeyOf(ME), i.key)}" alt="">
       <span class="nm">${esc(i.name)}</span>
       <span class="pr ${has ? "own" : ""}">${on ? "✅ ใส่อยู่" : has ? "✔ มีแล้ว" : "⭐ " + i.price}</span></button>`;
   }).join("") : `<div class="none">${shopView === "mine" ? "ยังไม่มีของ ไปเลือกที่ร้านค้าได้เลย" : "ยังไม่มีของในหมวดนี้"}</div>`;
@@ -1283,8 +1380,8 @@ function renderShop() {
   const sel = SHOP.find(i => i.key === shopSel);
   const tryOn = { ...wear, ...(sel ? { [sel.slot]: sel.key } : {}) };
   const cv2 = document.getElementById("shopCat"), c2 = cv2.getContext("2d");
-  c2.clearRect(0, 0, 150, 150);
-  withPen(c2, 75, 94, 2.6, () => drawCat(lookOf(ME), 0, 0, "work", tryOn));
+  if (DESK_SLOTS.includes(sel ? sel.slot : shopSlot)) deskScene(cv2, lookOf(ME), tryOn);   // desk items: show my desk
+  else { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, 300, 300); withPen(c2, 150, 188, 5.2, () => drawCat(lookOf(ME), 0, 0, "work", tryOn)); }
   document.getElementById("shopWearing").innerHTML = Object.entries(SLOT_NAMES).map(([slot, nm]) => {
     const it = SHOP.find(i => i.key === tryOn[slot]);
     return `<div>${nm}: <b>${it ? esc(it.name) : "—"}</b>${it && sel && sel.slot === slot && wear[slot] !== sel.key ? " (ลองใส่)" : ""}</div>`;

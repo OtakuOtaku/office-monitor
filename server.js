@@ -94,6 +94,16 @@ const ITEMS = [
   { key: "scarf", slot: "neck", name: "ผ้าพันคอแดง", price: 40 },
   { key: "bowtie", slot: "neck", name: "โบว์ไทแดง", price: 35 },
   { key: "bell", slot: "neck", name: "ปลอกคอกระดิ่ง", price: 45 },
+  // on the desk (drawn by index.html drawPC / drawDeco)
+  { key: "notebook", slot: "pc", name: "โน้ตบุ๊ก", price: 80 },
+  { key: "dual_monitor", slot: "pc", name: "จอคู่", price: 120 },
+  { key: "gaming_pc", slot: "pc", name: "คอมเกมมิ่ง RGB", price: 150 },
+  { key: "pink_monitor", slot: "pc", name: "จอสีชมพู", price: 50 },
+  { key: "cactus", slot: "deco", name: "กระบองเพชร", price: 25 },
+  { key: "coffee", slot: "deco", name: "กาแฟร้อน", price: 20 },
+  { key: "desk_lamp", slot: "deco", name: "โคมไฟตั้งโต๊ะ", price: 40 },
+  { key: "lucky_cat", slot: "deco", name: "แมวกวัก", price: 60 },
+  { key: "duck", slot: "deco", name: "เป็ดเหลือง", price: 25 },
 ];
 const shopEdits = loadData("shop.json", {}) || {};          // { key: { name, price, on } }
 const shopList = () => ITEMS.map((i) => ({ ...i, on: true, ...(shopEdits[i.key] || {}) }));
@@ -492,7 +502,7 @@ const server = http.createServer((req, res) => {
   if (POST && p === "/api/shop/wear") {
     return readJson(req, 1024, (err, b) => {
       const slot = String(b.slot || ""), key = String(b.item || "");
-      if (!["head", "face", "neck"].includes(slot)) return send(res, 400, { error: "bad slot" });
+      if (!["head", "face", "neck", "pc", "deco"].includes(slot)) return send(res, 400, { error: "bad slot" });
       const it = key && ITEMS.find((i) => i.key === key);
       if (key && (!it || it.slot !== slot || !(me.owned || []).includes(key))) return send(res, 400, { error: "ยังไม่มีชิ้นนี้" });
       me.wear = { ...(me.wear || {}) };
