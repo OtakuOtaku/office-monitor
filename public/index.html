@@ -31,7 +31,7 @@
   .layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; padding:16px 20px 20px; max-width:1560px; margin:0 auto; }
 
   /* ---------- room ---------- */
-  .room { position:relative; width:100%; aspect-ratio:960/720; border-radius:14px; overflow:hidden;
+  .room { position:relative; width:100%; aspect-ratio:960/780; border-radius:14px; overflow:hidden;
           background:radial-gradient(ellipse at 50% 40%, #3a2633 0%, #22161f 70%); border:1px solid var(--line); }
   .room canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .room .ov { position:absolute; inset:0; pointer-events:none; }
@@ -174,7 +174,7 @@
   /* ---------- computers: fill the window height, the room as big as fits ---------- */
   @media (min-width:1001px) {
     .layout { max-width:none; height:calc(100vh - 54px); height:calc(100dvh - 54px); min-height:520px; grid-template-rows:minmax(0,1fr);
-              grid-template-columns:minmax(0, max(560px, calc((100dvh - 92px) * 960 / 720))) 360px; justify-content:center; }
+              grid-template-columns:minmax(0, max(560px, calc((100dvh - 92px) * 960 / 780))) 360px; justify-content:center; }
     .roomwrap { min-height:0; display:flex; align-items:center; }
   }
 
@@ -190,7 +190,7 @@
     .layout { flex:1; min-height:0; display:block; padding:8px; width:100%; }
     body[data-m="room"] .side, body[data-m="chat"] .roomwrap, body[data-m="tasks"] .roomwrap { display:none; }
     .roomwrap { height:100%; overflow:auto; border-radius:14px; -webkit-overflow-scrolling:touch; }
-    .room { min-width:max(680px, calc((100dvh - 128px) * 960 / 720)); }   /* fill the screen height, swipe sideways */
+    .room { min-width:max(680px, calc((100dvh - 128px) * 960 / 780)); }   /* fill the screen height, swipe sideways */
     .side { height:100%; min-height:0; }
     .panel h2 { display:none; }
     .bnav { display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
@@ -307,7 +307,7 @@ const thaiDateShort = d => { try { return new Date(d + "T00:00:00+07:00").toLoca
 //  Isometric room. World units: x goes right-down, y goes left-down,
 //  z is height in screen pixels. Logical canvas is 960x610.
 // =====================================================================
-const LW = 960, LH = 720;
+const LW = 960, LH = 780;
 const W = 17, D = 11, WALL = 150;
 const OX = 384, OY = 150, TW = 32, TH = 16;
 const iso = (x, y, z = 0) => [OX + (x - y) * TW, OY + (x + y) * TH - z];
@@ -322,7 +322,7 @@ const DRAW_ORDER = ["5", "6", "7", "8", "9", "10", "2", "4", "1", "3"];   // bac
 const HEADS = {};      // seat -> { hx, hy } screen position of the cat head (logical px)
 let PLACE_HEADS = [];  // cats away from their desk (meeting, lunch, toilet, home, mall): [{ username, name, hx, hy, s }]
 // floating islands outside the office: screen offset (logical px) added to iso() of their own small floor
-const HOME_OFF = [-262, 352], MALL_OFF = [446, -44], BEACH_OFF = [334, 434], SICK_OFF = [488, 328];
+const HOME_OFF = [-262, 352], MALL_OFF = [446, -44], BEACH_OFF = [266, 452], SICK_OFF = [488, 328];
 
 const cv = document.getElementById("cv");
 const g = cv.getContext("2d");
@@ -410,10 +410,18 @@ function drawClock(cx, cy) {
 // ---------- places people go when they set a status ----------
 const at = st => USERS.filter(u => (STATUSES[u.username] || {}).status === st).sort((a, b) => a.name.localeCompare(b.name));
 // cat at world (x, y, z) of a room (off = island offset); awake if they have the app open
+// idle animation, different timing per person: breathing bob, a blink every few seconds, slower breathing when asleep
+const hashOf = str => { let h = 7; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+function idle(u, mood) {
+  const t = Date.now() + (hashOf(u.username) % 5000);
+  if (mood === "sleep") return { dy: Math.sin(t / 900) > 0 ? 1 : 0, mood };
+  return { dy: Math.sin(t / 650) > 0.35 ? -1 : 0, mood: t % 4300 < 170 ? "sleep" : mood };   // "sleep" face for a moment = blink
+}
 function placeCat(u, x, y, z, s = 1.3, off = [0, 0], mood = null) {
   const [sx, sy] = iso(x, y, z), hx = sx + off[0], hy = sy + off[1];
   PLACE_HEADS.push({ username: u.username, name: u.name, hx, hy, s });
-  withPen(g, hx * K, hy * K, s * K, () => drawCat(lookOf(u), 0, 0, mood || (u.online && u.visible ? "work" : "sleep")));
+  const m = mood || (u.online && u.visible ? "work" : "sleep"), a = idle(u, m);
+  withPen(g, hx * K, (hy + a.dy * s) * K, s * K, () => { drawCat(lookOf(u), 0, 0, a.mood); if (m === "sleep") drawZzz(tick); });
 }
 
 // meeting room: people who pressed 📞 ประชุม; 6 chairs
@@ -471,8 +479,9 @@ function drawSeat(id) {
   const [hx, top] = iso(cx, y + 0.3, 58);
   const hy = top - 26;
   HEADS[id] = { hx, hy };
-  const bob = typing && (tick + Number(id)) % 4 < 2 ? 1 : 0;
-  if (hasCat) withPen(g, hx * K, (hy + bob * 2) * K, 2 * K, () => drawCat(look, 0, 0, mood));
+  const a = hasCat ? idle(u, mood) : { dy: 0, mood };
+  const bob = typing ? ((tick + Number(id)) % 4 < 2 ? 1 : 0) : a.dy;
+  if (hasCat) withPen(g, hx * K, (hy + bob * 2) * K, 2 * K, () => drawCat(look, 0, 0, a.mood));
 
   deskAt(x, y, w, d);
   cube(x + 0.25, y + 0.55, 0.9, 0.28, 2, 30, "#f6f1f4");                 // keyboard
@@ -570,31 +579,46 @@ function homeIsland() {
     });
   });
 }
-// 🏖️ vacation: a beach with a palm tree, an umbrella and the sea
+// 🏖️ vacation: a beach with the sea, a palm tree, an umbrella, a sandcastle; waves and leaves move
 function beachIsland() {
-  island(BEACH_OFF, 2.8, 2.6, "#f6e3b4", () => {
-    floorQuad(2.05, 0, 0.75, 2.6, "#7fd0e8");                            // sea along the right edge
-    floorQuad(1.9, 0, 0.18, 2.6, "#c8ecf4");                             // foam
-    g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 1.2;
-    for (const y of [0.5, 1.3, 2.1]) { g.beginPath(); g.moveTo(...iso(2.3, y)); g.lineTo(...iso(2.5, y + 0.25)); g.lineTo(...iso(2.7, y)); g.stroke(); }
-    for (let i = 0; i < 6; i++) cube(1.62 + i * 0.03, 0.12 - i * 0.02, 0.13, 0.13, 11, i * 11, "#a8774f");   // palm trunk, leaning
-    const [px, py] = iso(1.84, 0.01, 72);
-    g.fillStyle = "#58b06a";
-    for (const a of [-2.6, -1.9, -0.9, -0.2, 0.5]) { g.beginPath(); g.ellipse(px + Math.cos(a) * 13, py + Math.sin(a) * 6 + 4, 16, 4.5, a, 0, Math.PI * 2); g.fill(); }
-    blob(1.82, 0.07, 66, 3.2, "#7a4b2a"); blob(1.9, 0.02, 64, 3.2, "#8b5a33"); blob(1.76, -0.01, 63, 3.2, "#7a4b2a");     // coconuts
-    cube(0.57, 0.57, 0.06, 0.06, 44, 0, "#ffffff");                      // umbrella pole + canopy
-    const T = Math.PI * 2;
-    for (let k = 0; k < 8; k++) {
-      const a0 = k / 8 * T, a1 = (k + 1) / 8 * T, R = 0.62;
-      poly([iso(0.6, 0.6, 54), iso(0.6 + Math.cos(a0) * R, 0.6 + Math.sin(a0) * R, 42), iso(0.6 + Math.cos(a1) * R, 0.6 + Math.sin(a1) * R, 42)], k % 2 ? "#ffffff" : "#e0474c", "rgba(120,30,40,.25)");
+  const T = Math.PI * 2, now = Date.now();
+  island(BEACH_OFF, 5.0, 3.6, "#f6e3b4", () => {
+    floorQuad(3.95, 0, 1.05, 3.6, "#6cc6e3");                            // sea along the right edge
+    floorQuad(4.4, 0, 0.6, 3.6, "#55b5d8");
+    const swash = 0.06 * Math.sin(now / 700);                            // foam line goes in and out
+    floorQuad(3.78 + swash, 0, 0.2, 3.6, "#d4f1f7");
+    g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.3;
+    for (let k = 0; k < 4; k++) {                                        // waves drifting along the shore
+      const y = ((now / 2600 + k / 4) % 1) * 3.2 + 0.1, x = 4.25 + (k % 2) * 0.35;
+      g.beginPath(); g.moveTo(...iso(x - 0.15, y)); g.lineTo(...iso(x, y + 0.18)); g.lineTo(...iso(x + 0.15, y)); g.stroke();
     }
+    for (let i = 0; i < 7; i++) cube(3.55 + i * 0.03, 0.22 - i * 0.02, 0.14, 0.14, 11, i * 11, "#a8774f");   // palm trunk, leaning
+    const [px, py] = iso(3.8, 0.0, 84), sway = 0.12 * Math.sin(now / 900);
+    g.fillStyle = "#58b06a";
+    for (const a of [-2.7, -2.0, -1.2, -0.5, 0.2, 0.8]) { const b = a + sway; g.beginPath(); g.ellipse(px + Math.cos(b) * 15, py + Math.sin(b) * 6 + 5, 18, 5, b, 0, T); g.fill(); }
+    g.fillStyle = "#6fc77f";
+    for (const a of [-1.6, -0.2]) { const b = a + sway; g.beginPath(); g.ellipse(px + Math.cos(b) * 10, py + Math.sin(b) * 4 + 2, 11, 3.5, b, 0, T); g.fill(); }
+    blob(3.78, 0.06, 78, 3.4, "#7a4b2a"); blob(3.87, 0.01, 76, 3.4, "#8b5a33"); blob(3.72, -0.02, 75, 3.4, "#7a4b2a");   // coconuts
+    cube(1.2, 0.3, 0.06, 0.06, 50, 0, "#ffffff");                      // umbrella
+    for (let k = 0; k < 10; k++) {
+      const a0 = k / 10 * T, a1 = (k + 1) / 10 * T, R = 0.78;
+      poly([iso(1.23, 0.33, 62), iso(1.23 + Math.cos(a0) * R, 0.33 + Math.sin(a0) * R, 47), iso(1.23 + Math.cos(a1) * R, 0.33 + Math.sin(a1) * R, 47)], k % 2 ? "#ffffff" : "#e0474c", "rgba(120,30,40,.25)");
+    }
+    cube(0.15, 1.0, 0.35, 0.5, 10, 0, "#7fb2ff"); cube(0.15, 1.0, 0.06, 0.5, 4, 10, "#ffffff");   // cool box
     const lie = at("vacation");
-    [[0.3, 2.1], [1.0, 1.4], [1.7, 0.75], [1.5, 2.25]].forEach(([cx, cy], i) => {
+    [[1.3, 1.3], [0.4, 2.2], [2.2, 0.4], [1.75, 2.65], [2.65, 1.75], [3.55, 0.85]].forEach(([cx, cy], i) => {
       const u = lie[i]; if (!u) return;
-      floorQuad(cx - 0.3, cy - 0.15, 0.6, 0.55, ["#ef8fae", "#7fb2ff", "#ffd36b", "#7fd190"][i]);   // towel
+      floorQuad(cx - 0.32, cy - 0.15, 0.64, 0.6, ["#ef8fae", "#7fb2ff", "#ffd36b", "#7fd190", "#c9a2f0", "#ffb07a"][i]);   // towel
       placeCat(u, cx, cy, 12, 1.05, BEACH_OFF);
     });
-    cube(2.25, 2.0, 0.3, 0.2, 2, 0, "#ffd36b");                           // little float in the sea
+    lie.slice(6, 9).forEach((u, i) => {                                  // more people: swimming with a ring
+      const bob = Math.sin(now / 500 + i) * 1.5;
+      poly(Array.from({ length: 12 }, (_, k) => iso(4.5 + Math.cos(k / 12 * T) * 0.3, 0.8 + i * 1.0 + Math.sin(k / 12 * T) * 0.3, bob)), "#ff8fab", "#ffffff", 1.5);
+      placeCat(u, 4.5, 0.8 + i * 1.0, 16 + bob, 0.95, BEACH_OFF);
+    });
+    cube(0.45, 3.05, 0.3, 0.3, 9, 0, "#e6c98c"); cube(0.5, 3.1, 0.2, 0.2, 7, 9, "#e6c98c"); blob(0.6, 3.2, 20, 1.5, "#e0474c");   // sandcastle + flag
+    cube(0.95, 3.15, 0.12, 0.2, 6, 0, "#ffd36b");                        // bucket
+    blob(3.3, 2.7, 6, 5, "#ffffff"); blob(3.3, 2.7, 6, 3, "#e0474c");   // beach ball
   });
 }
 // 🏥 sick leave: a bedroom; cats sleep under a blanket
@@ -681,7 +705,7 @@ function layoutLabels() {
   add(`<div class="zone" style="${pct(...iso(15.4, 11.0, -6))}">🚻 ห้องน้ำ</div>`);
   add(`<div class="zone" style="${offPct(HOME_OFF, 1.4, 1.1, 96)}">🏠 บ้าน <small>WFH</small></div>`);
   add(`<div class="zone" style="${offPct(MALL_OFF, 1.8, 1.0, 104)}">🛍️ ห้าง <small>ออกไปข้างนอก</small></div>`);
-  add(`<div class="zone" style="${offPct(BEACH_OFF, 2.4, 2.6, -18)}">🏖️ ลาพักร้อน</div>`);
+  add(`<div class="zone" style="${offPct(BEACH_OFF, 5.0, 3.6, -16)}">🏖️ ลาพักร้อน</div>`);
   add(`<div class="zone" style="${offPct(SICK_OFF, 2.6, 2.6, -18)}">🏥 ลาป่วย</div>`);
   for (const [id, s] of Object.entries(SEATS)) {
     if (Number(id) > 4 && !SEATUSER[id]) continue;
