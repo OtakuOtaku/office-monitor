@@ -794,7 +794,7 @@ render();
 refresh();
 function logout() {
   localStorage.removeItem("om-me");      // chat name; the PC's shortcut key (om-dev) stays
-  location.href = "/logout";
+  location.href = "/logout?t=" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
 whoami().then(() => {

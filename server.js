@@ -30,6 +30,7 @@ const CHAT_MAX = 500;
 const chat = []; // { id, t, name, seat, text }
 let chatSeq = 0;
 const viewers = new Map(); // name -> { name, seat, lastSeen }
+const logoutTokens = new Map(); // logout click id -> expiry (see /logout)
 const CHAT_FILE = process.env.DATA_DIR ? path.join(process.env.DATA_DIR, "chat.json") : "";
 if (CHAT_FILE) {
   try {
@@ -195,14 +196,24 @@ const server = http.createServer((req, res) => {
 
   // Logout for Basic Auth: answering 401 to the browser's saved login makes it forget it.
   // If a login box pops up here, pressing Cancel shows this page.
+  // Each logout click uses a fresh ?t=. First valid login seen for that t -> 401 (forget it).
+  // A login typed into the box afterwards (same t) is accepted -> back to the dashboard.
   if (url.pathname === "/logout") {
     const sentLogin = !!loginOf(req) && dashAuthOk(req);
+    const t = (url.searchParams.get("t") || "").slice(0, 40);
+    const now = Date.now();
+    for (const [k, exp] of logoutTokens) if (exp < now) logoutTokens.delete(k);
+    if (sentLogin && t && logoutTokens.has(t)) {
+      res.writeHead(302, { Location: "/", "Cache-Control": "no-store" });
+      return res.end();
+    }
+    if (sentLogin && t && logoutTokens.size < 1000) logoutTokens.set(t, now + 10 * 60 * 1000);
     const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ออกจากระบบแล้ว</title>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#1c1420;color:#f1e9ee;font:15px system-ui,'Noto Sans Thai',sans-serif">
 <div style="text-align:center;background:#271d2b;border:1px solid #3d2f43;border-radius:14px;padding:28px 36px">
 <div style="font-size:40px">🐾</div><h2 style="margin:8px 0">ออกจากระบบแล้ว</h2>
-<p style="color:#a596a6;margin:0 0 18px">ถ้ามีหน้าต่างถามรหัสขึ้นมา ให้กด <b>ยกเลิก / Cancel</b></p>
+<p style="color:#a596a6;margin:0 0 18px">กดปุ่มด้านล่างเพื่อเข้าสู่ระบบด้วยบัญชีเดิมหรือบัญชีอื่น</p>
 <a href="/" style="background:#e8879f;color:#2a1520;padding:9px 18px;border-radius:10px;text-decoration:none;font-weight:700">เข้าสู่ระบบอีกครั้ง</a>
 </div></body>`;
     if (sentLogin) {
