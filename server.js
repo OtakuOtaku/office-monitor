@@ -71,7 +71,28 @@ function newUser({ username, name, password, role, seat, cat }) {
   users.push(u);
   return u;
 }
-const publicUser = (u) => ({ username: u.username, name: u.name, role: u.role, seat: u.seat, cat: u.cat, points: u.points || 0 });
+const publicUser = (u) => ({ username: u.username, name: u.name, role: u.role, seat: u.seat, cat: u.cat, points: u.points || 0, wear: u.wear || {} });
+
+// ---------------------------------------------------------------- reward shop: accessories bought with stars (points)
+// the artwork lives in public/cats.js ITEM_ART (same keys); admins can rename, re-price or hide items (shop.json)
+const ITEMS = [
+  { key: "glasses", slot: "face", name: "แว่นกลม", price: 30 },
+  { key: "sunglasses", slot: "face", name: "แว่นกันแดด", price: 50 },
+  { key: "heart_glasses", slot: "face", name: "แว่นหัวใจ", price: 60 },
+  { key: "party_hat", slot: "head", name: "หมวกปาร์ตี้", price: 40 },
+  { key: "beanie", slot: "head", name: "หมวกไหมพรม", price: 40 },
+  { key: "cap", slot: "head", name: "หมวกแก๊ป", price: 50 },
+  { key: "bunny_ears", slot: "head", name: "หูกระต่าย", price: 80 },
+  { key: "crown", slot: "head", name: "มงกุฎ", price: 150 },
+  { key: "bow", slot: "head", name: "โบว์ชมพู", price: 30 },
+  { key: "flower", slot: "head", name: "ดอกไม้ทัดหู", price: 30 },
+  { key: "scarf", slot: "neck", name: "ผ้าพันคอแดง", price: 40 },
+  { key: "bowtie", slot: "neck", name: "โบว์ไทแดง", price: 35 },
+  { key: "bell", slot: "neck", name: "ปลอกคอกระดิ่ง", price: 45 },
+];
+const shopEdits = loadData("shop.json", {}) || {};          // { key: { name, price, on } }
+const shopList = () => ITEMS.map((i) => ({ ...i, on: true, ...(shopEdits[i.key] || {}) }));
+const shopItem = (key) => shopList().find((i) => i.key === key);
 // what each person gets pushed to their phone; changed in the app's 🔔 dialog
 const NOTIFY_DEFAULT = { mention: true, task: true, chat: false };
 const notifyOf = (u) => ({ ...NOTIFY_DEFAULT, ...(u.notify || {}) });
@@ -358,7 +379,7 @@ const server = http.createServer((req, res) => {
     for (const [k, s] of statuses) if (now - s.since > ttlOf(s)) { statuses.delete(k); saveStatuses(); }
     const since = Number(url.searchParams.get("since")) || 0;
     return send(res, 200, {
-      me: { ...publicUser(me), notify: notifyOf(me), devices: pushSubs.filter((s) => s.user === me.username).length },
+      me: { ...publicUser(me), notify: notifyOf(me), devices: pushSubs.filter((s) => s.user === me.username).length, owned: me.owned || [] },
       users: users.map((u) => {
         const pr = presence.get(u.username);
         const online = !!pr && now - pr.lastSeen < ONLINE_MS;
@@ -369,6 +390,7 @@ const server = http.createServer((req, res) => {
       statuses: [...statuses.values()],
       tasks: tasks.filter((t) => t.assignee === me.username || canManage(t, me)),
       depts,
+      shop: shopList(),
       now,
       today: thaiToday(),
     });
@@ -446,6 +468,35 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  // ---- reward shop: buy with stars, then wear (one item per slot) ----
+  if (POST && p === "/api/shop/buy") {
+    return readJson(req, 1024, (err, b) => {
+      const it = shopItem(String(b.item || ""));
+      if (!it || !it.on) return send(res, 404, { error: "ไม่มีของชิ้นนี้ในร้าน" });
+      me.owned = me.owned || [];
+      if (me.owned.includes(it.key)) return send(res, 409, { error: "มีชิ้นนี้แล้ว" });
+      if ((me.points || 0) < it.price) return send(res, 400, { error: `ดาวไม่พอ (มี ⭐${me.points || 0} ต้องใช้ ⭐${it.price})` });
+      me.points -= it.price;
+      me.owned.push(it.key);
+      me.wear = { ...(me.wear || {}), [it.slot]: it.key };   // put it on straight away
+      saveUsers();
+      addChat({ user: me.username, sys: true, text: `🛍️ แลก "${it.name}" มาใส่แล้ว` });
+      send(res, 200, { points: me.points, owned: me.owned, wear: me.wear });
+    });
+  }
+  if (POST && p === "/api/shop/wear") {
+    return readJson(req, 1024, (err, b) => {
+      const slot = String(b.slot || ""), key = String(b.item || "");
+      if (!["head", "face", "neck"].includes(slot)) return send(res, 400, { error: "bad slot" });
+      const it = key && ITEMS.find((i) => i.key === key);
+      if (key && (!it || it.slot !== slot || !(me.owned || []).includes(key))) return send(res, 400, { error: "ยังไม่มีชิ้นนี้" });
+      me.wear = { ...(me.wear || {}) };
+      if (key) me.wear[slot] = key; else delete me.wear[slot];
+      saveUsers();
+      send(res, 200, { wear: me.wear });
+    });
+  }
+
   // ---- tasks: admins assign/close/send back/reopen/delete; the assignee accepts and submits ----
   if (POST && p === "/api/tasks") {
     if (!admin) return send(res, 403, { error: "เฉพาะ admin สั่งงานได้" });
@@ -518,7 +569,23 @@ const server = http.createServer((req, res) => {
   // ---- admin: people and permissions ----
   if (p.startsWith("/api/admin/")) {
     if (!admin) return send(res, 403, { error: "เฉพาะ admin" });
-    if (req.method === "GET" && p === "/api/admin/users") return send(res, 200, { users: users.map(publicUser), seats: SEAT_COUNT, looks: CAT_LOOKS, me: me.username, depts, deptProps: DEPT_PROPS, deptMax: DEPT_MAX });
+    if (req.method === "GET" && p === "/api/admin/users") return send(res, 200, { users: users.map(publicUser), seats: SEAT_COUNT, looks: CAT_LOOKS, me: me.username, depts, deptProps: DEPT_PROPS, deptMax: DEPT_MAX, shop: shopList() });
+
+    // reward shop: rename, re-price, hide/show items. Items people already bought stay theirs.
+    if (POST && p === "/api/admin/shop") {
+      return readJson(req, 16384, (err, b) => {
+        const items = b.items || {};
+        for (const it of ITEMS) {
+          const e = items[it.key];
+          if (!e) continue;
+          const price = Math.round(Number(e.price));
+          if (!Number.isFinite(price) || price < 0 || price > 100000) return send(res, 400, { error: `ราคาของ "${it.name}" ไม่ถูกต้อง` });
+          shopEdits[it.key] = { name: str(e.name, 30) || it.name, price, on: e.on !== false };
+        }
+        saveData("shop.json", () => shopEdits);
+        send(res, 200, { shop: shopList() });
+      });
+    }
 
     // department rooms: the page sends the whole list (in room order)
     if (POST && p === "/api/admin/depts") {

@@ -25,6 +25,33 @@
   .account img { width:26px; height:26px; image-rendering:pixelated; }
   .account b { color:var(--txt); }
   .account .pts { color:#ffd36b; font-weight:700; }
+  .account button.pts { color:#ffd36b; border-color:#ffd36b66; }
+
+  /* dressing room / reward shop */
+  dialog.shop { width:min(620px, 96vw); padding:0; max-height:94vh; display:none; flex-direction:column; overflow:hidden; }
+  dialog.shop[open] { display:flex; }
+  .shop .shead { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); }
+  .shop .shead b { font-size:16px; } .shop .bal { margin-left:auto; color:#ffd36b; font-weight:700; }
+  .shop .shead button { background:none; border:0; color:var(--dim); font-size:18px; padding:2px 6px; }
+  .shop .stage { display:flex; align-items:center; gap:14px; padding:10px 14px; background:radial-gradient(ellipse at 30% 60%, #4a3045, #271d2b 70%); }
+  .shop .stage canvas { width:150px; height:150px; image-rendering:pixelated; flex:none; }
+  .shop .wearing { font-size:13px; color:var(--dim); display:flex; flex-direction:column; gap:6px; }
+  .shop .wearing b { color:var(--txt); }
+  .shop .stabs { display:flex; gap:6px; padding:10px 14px 0; }
+  .shop .stabs button, .shop .scats button { background:var(--card2); border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:4px 12px; font-weight:600; }
+  .shop .stabs button.on, .shop .scats button.on { color:var(--txt); border-color:var(--pink); background:#3b2a45; }
+  .shop .scats { display:flex; gap:6px; padding:8px 14px; overflow-x:auto; }
+  .shop .sgrid { flex:1; min-height:140px; overflow-y:auto; padding:4px 14px 12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:10px; align-content:start; }
+  .shop .card { background:var(--card2); border:2px solid transparent; border-radius:12px; padding:6px; cursor:pointer; display:flex; flex-direction:column; gap:2px; text-align:left; color:var(--txt); font:inherit; }
+  .shop .card.sel { border-color:var(--pink); }
+  .shop .card img { width:100%; aspect-ratio:1; image-rendering:pixelated; background:#1d1521; border-radius:8px; }
+  .shop .card .nm { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .shop .card .pr { font-size:12px; color:#ffd36b; font-weight:700; }
+  .shop .card .pr.own { color:#8fe3b6; }
+  .shop .sbar { border-top:1px solid var(--line); padding:10px 14px; display:flex; align-items:center; gap:10px; }
+  .shop .sbar span { flex:1; font-size:13px; color:var(--dim); }
+  .shop .sbar button { border-radius:10px; padding:10px 22px; font-size:15px; }
+  .shop .sbar button:disabled { opacity:.5; }
   .account a, .account button { background:transparent; color:#f3b6c8; border:1px solid #f3b6c855; border-radius:8px; padding:4px 10px; font:inherit; cursor:pointer; text-decoration:none; }
   .account a:hover, .account button:hover { background:#f3b6c81a; }
 
@@ -256,6 +283,7 @@
   <button data-m="room"><span>🏠</span>ห้อง</button>
   <button data-m="chat"><span>💬</span>แชท<i id="chatDot" hidden></i></button>
   <button data-m="tasks"><span>📋</span>งาน<i id="taskDot" hidden></i></button>
+  <button data-m="shop"><span>🎀</span>แต่งตัว</button>
 </nav>
 
 <dialog id="ntDlg">
@@ -273,6 +301,15 @@
     <span class="err" id="ntErr"></span>
     <div class="r"><button type="button" id="ntTest" hidden>ส่งทดสอบ</button><button type="button" id="ntOff" hidden>ปิดบนเครื่องนี้</button><button value="close">ปิด</button></div>
   </form>
+</dialog>
+
+<dialog id="shopDlg" class="shop">
+  <div class="shead"><b>🎀 ห้องแต่งตัว</b><span class="bal">⭐ <span id="shopBal">0</span></span><button type="button" id="shopClose" title="ปิด">✕</button></div>
+  <div class="stage"><canvas id="shopCat" width="150" height="150"></canvas><div class="wearing" id="shopWearing"></div></div>
+  <div class="stabs"><button type="button" data-v="shop" class="on">🛍️ ร้านค้า</button><button type="button" data-v="mine">👜 ของของฉัน</button></div>
+  <div class="scats" id="shopCats"></div>
+  <div class="sgrid" id="shopGrid"></div>
+  <div class="sbar"><span id="shopMsg">แตะของเพื่อลองใส่</span><button type="button" class="main" id="shopAct" hidden></button></div>
 </dialog>
 
 <dialog id="pwDlg">
@@ -307,7 +344,7 @@ const said = {};          // username -> { text, at }  (speech bubbles)
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const who = name => BYNAME[name] || { username:name, name:name || "?", cat:"cream", seat:"" };
-const icon = u => catIcon(lookKeyOf(u));
+const icon = u => catIcon(lookKeyOf(u), u && u.wear);
 const fmtTime = t => new Date(t).toLocaleTimeString("th-TH", { hour:"2-digit", minute:"2-digit" });
 const awayFor = s => { const m = Math.max(0, Math.round((Date.now() - clockSkew - s.since) / 60000)); return m < 1 ? "เพิ่งไป" : m < 60 ? `${m} นาที` : m < 1440 ? `${Math.floor(m / 60)} ชม. ${m % 60} นาที` : `${Math.floor(m / 1440)} วัน`; };
 const thaiDateShort = d => { try { return new Date(d + "T00:00:00+07:00").toLocaleDateString("th-TH", { day:"numeric", month:"short", timeZone:"Asia/Bangkok" }); } catch { return d; } };
@@ -431,7 +468,7 @@ function placeCat(u, x, y, z, s = 1.3, off = [0, 0], mood = null) {
   const [sx, sy] = iso(x, y, z), hx = sx + off[0], hy = sy + off[1];
   PLACE_HEADS.push({ username: u.username, name: u.name, hx, hy, s });
   const m = mood || (u.online && u.visible ? "work" : "sleep"), a = idle(u, m);
-  withPen(g, hx * K, (hy + a.dy * s) * K, s * K, () => { drawCat(lookOf(u), 0, 0, a.mood); if (m === "sleep") drawZzz(tick); });
+  withPen(g, hx * K, (hy + a.dy * s) * K, s * K, () => { drawCat(lookOf(u), 0, 0, a.mood, u.wear); if (m === "sleep") drawZzz(tick); });
 }
 
 // meeting room: people who pressed 📞 ประชุม; 6 chairs
@@ -491,7 +528,7 @@ function drawSeat(id) {
   HEADS[id] = { hx, hy };
   const a = hasCat ? idle(u, mood) : { dy: 0, mood };
   const bob = typing ? ((tick + Number(id)) % 4 < 2 ? 1 : 0) : a.dy;
-  if (hasCat) withPen(g, hx * K, (hy + bob * 2) * K, 2 * K, () => drawCat(look, 0, 0, a.mood));
+  if (hasCat) withPen(g, hx * K, (hy + bob * 2) * K, 2 * K, () => drawCat(look, 0, 0, a.mood, u.wear));
 
   deskAt(x, y, w, d);
   cube(x + 0.25, y + 0.55, 0.9, 0.28, 2, 30, "#f6f1f4");                 // keyboard
@@ -831,7 +868,8 @@ function renderBubbles() {
     const away = u && STATUSES[u.username];
     const b = document.createElement("div");
     b.className = "bubble" + (say ? " say" : away ? " away" : !u || !u.online ? " off" : "");
-    b.style.cssText = pct(h.hx, h.hy - 40);
+    const hat = u && u.online && !away && HAT_TOP[(u.wear || {}).head] || 0;          // tall hats push the label up
+    b.style.cssText = pct(h.hx, h.hy - 40 - Math.max(0, hat * 2 - 36));
     b.innerHTML = !u ? `<b>${id}</b>โต๊ะว่าง`
       : say ? `<b>${id}</b>💬 ${esc(say.text)}`
       : away ? `<b>${id}</b>${esc(u.name)} · ${esc(statusLabel(away))} · ${awayFor(away)}`
@@ -866,7 +904,7 @@ async function syncOnce() {
     if (r.status === 401) return location.reload();
     if (!r.ok) throw new Error();
     const j = await r.json();
-    ME = j.me; USERS = j.users; TASKS = j.tasks; TODAY = j.today;
+    ME = j.me; USERS = j.users; TASKS = j.tasks; TODAY = j.today; SHOP = j.shop || [];
     const sig = JSON.stringify(j.depts || []);
     if (sig !== deptSig) {                         // department rooms changed: new signs and menu
       deptSig = sig; DEPT_LIST = j.depts || []; DEPTS = Object.fromEntries(DEPT_LIST.map(d => [d.key, d]));
@@ -892,7 +930,7 @@ function renderHeader() {
   const on = USERS.filter(u => u.online).length;
   document.getElementById("sum").textContent = `ออนไลน์ ${on} / ${USERS.length} คน`;
   const acc = document.getElementById("account");
-  const html = `<img src="${icon(ME)}" alt=""><b class="nm">${esc(ME.name)}</b>${ME.seat ? `<span class="nm">· โต๊ะ ${ME.seat} ·</span>` : ""}<span class="pts">⭐ ${ME.points}</span>
+  const html = `<img src="${icon(ME)}" alt=""><b class="nm">${esc(ME.name)}</b>${ME.seat ? `<span class="nm">· โต๊ะ ${ME.seat} ·</span>` : ""}<button id="shopBtn" class="pts" title="ห้องแต่งตัว: แลกดาวเป็นของแต่งแมว">⭐ ${ME.points}<span class="lbl"> · 🎀 แต่งตัว</span></button>
     <button id="ntBtn" title="การแจ้งเตือน">${PUSH_ON ? "🔔" : "🔕"}<span class="lbl"> แจ้งเตือน</span></button>
     ${ME.role === "admin" ? `<a href="/admin" title="หลังบ้าน">⚙️<span class="lbl"> หลังบ้าน</span></a>` : ""}
     <button id="pwBtn" title="เปลี่ยนรหัส">🔑<span class="lbl"> เปลี่ยนรหัส</span></button><button id="outBtn" title="ออกจากระบบ">🚪<span class="lbl"> ออกจากระบบ</span></button>`;
@@ -901,6 +939,7 @@ function renderHeader() {
     document.getElementById("pwBtn").onclick = () => { document.getElementById("pwErr").textContent = ""; document.getElementById("pwForm").reset(); document.getElementById("pwDlg").showModal(); };
     document.getElementById("ntBtn").onclick = openNotify;
     document.getElementById("outBtn").onclick = logout;
+    document.getElementById("shopBtn").onclick = openShop;
   }
   if (ntDlg.open) renderNotify();
 }
@@ -1096,7 +1135,7 @@ function updateDots() {
   d.hidden = !unread; d.textContent = unread > 99 ? "99+" : unread;
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
-document.querySelectorAll(".bnav button").forEach(b => b.onclick = () => setTab(b.dataset.m));
+document.querySelectorAll(".bnav button").forEach(b => b.onclick = () => b.dataset.m === "shop" ? openShop() : setTab(b.dataset.m));
 phone.addEventListener("change", () => { if (!phone.matches && TAB === "room") setTab("chat"); fit(); render(); renderBubbles(); });
 
 function renderTasks() {
@@ -1211,6 +1250,66 @@ document.getElementById("pwForm").onsubmit = async e => {
   try { await post("/api/me/password", { old: f.old.value, password: f.password.value }); pwDlg.close(); alert("เปลี่ยนรหัสผ่านแล้ว"); }
   catch (x) { err.textContent = x.message; }
 };
+
+// =====================================================================
+//  Dressing room: buy accessories with stars, wear one per slot
+// =====================================================================
+const SLOT_NAMES = { head:"ศีรษะ", face:"ใบหน้า", neck:"คอ" };
+const HAT_TOP = { bunny_ears:34, party_hat:33, crown:20, beanie:16, cap:16 };   // how far each hat reaches above the head (cat pixels)
+const shopDlg = document.getElementById("shopDlg");
+let SHOP = [], shopView = "shop", shopSlot = "", shopSel = null;
+function openShop() { shopSel = null; renderShop(); shopDlg.showModal(); }
+document.getElementById("shopClose").onclick = () => shopDlg.close();
+document.querySelectorAll(".shop .stabs button").forEach(b => b.onclick = () => { shopView = b.dataset.v; shopSel = null; renderShop(); });
+function renderShop() {
+  if (!ME) return;
+  const owned = ME.owned || [], wear = ME.wear || {};
+  document.querySelectorAll(".shop .stabs button").forEach(b => b.classList.toggle("on", b.dataset.v === shopView));
+  document.getElementById("shopBal").textContent = ME.points;
+  const cats = document.getElementById("shopCats");
+  cats.innerHTML = [["", "ทั้งหมด"], ...Object.entries(SLOT_NAMES)].map(([k, v]) => `<button type="button" data-s="${k}" class="${shopSlot === k ? "on" : ""}">${v}</button>`).join("");
+  cats.querySelectorAll("button").forEach(b => b.onclick = () => { shopSlot = b.dataset.s; renderShop(); });
+  const list = SHOP.filter(i => (shopView === "mine" ? owned.includes(i.key) : i.on || owned.includes(i.key)) && (!shopSlot || i.slot === shopSlot));
+  const grid = document.getElementById("shopGrid");
+  grid.innerHTML = list.length ? list.map(i => {
+    const has = owned.includes(i.key), on = wear[i.slot] === i.key;
+    return `<button type="button" class="card ${shopSel === i.key ? "sel" : ""}" data-k="${i.key}">
+      <img src="${catIcon(lookKeyOf(ME), { [i.slot]: i.key })}" alt="">
+      <span class="nm">${esc(i.name)}</span>
+      <span class="pr ${has ? "own" : ""}">${on ? "✅ ใส่อยู่" : has ? "✔ มีแล้ว" : "⭐ " + i.price}</span></button>`;
+  }).join("") : `<div class="none">${shopView === "mine" ? "ยังไม่มีของ ไปเลือกที่ร้านค้าได้เลย" : "ยังไม่มีของในหมวดนี้"}</div>`;
+  grid.querySelectorAll(".card").forEach(c => c.onclick = () => { shopSel = shopSel === c.dataset.k ? null : c.dataset.k; renderShop(); });
+  // preview: what I wear, with the selected item tried on
+  const sel = SHOP.find(i => i.key === shopSel);
+  const tryOn = { ...wear, ...(sel ? { [sel.slot]: sel.key } : {}) };
+  const cv2 = document.getElementById("shopCat"), c2 = cv2.getContext("2d");
+  c2.clearRect(0, 0, 150, 150);
+  withPen(c2, 75, 98, 3, () => drawCat(lookOf(ME), 0, 0, "work", tryOn));
+  document.getElementById("shopWearing").innerHTML = Object.entries(SLOT_NAMES).map(([slot, nm]) => {
+    const it = SHOP.find(i => i.key === tryOn[slot]);
+    return `<div>${nm}: <b>${it ? esc(it.name) : "—"}</b>${it && sel && sel.slot === slot && wear[slot] !== sel.key ? " (ลองใส่)" : ""}</div>`;
+  }).join("");
+  const act = document.getElementById("shopAct"), msg = document.getElementById("shopMsg");
+  if (!sel) { act.hidden = true; msg.textContent = shopView === "mine" ? "แตะของเพื่อใส่หรือถอด" : "แตะของเพื่อลองใส่ แล้วกดแลก"; return; }
+  act.hidden = false; act.disabled = false;
+  if (!owned.includes(sel.key)) {
+    const short = sel.price - ME.points;
+    act.textContent = `แลก ⭐ ${sel.price}`; act.disabled = short > 0;
+    msg.textContent = short > 0 ? `ดาวยังไม่พอ ขาดอีก ⭐ ${short} (ปิดงานได้ดาวเพิ่ม)` : `${sel.name} · ${SLOT_NAMES[sel.slot]}`;
+    act.onclick = () => shopDo("/api/shop/buy", { item: sel.key }, `ได้ "${sel.name}" แล้ว ใส่ให้เลย 🎉`);
+  } else if (wear[sel.slot] === sel.key) {
+    act.textContent = "ถอดออก"; msg.textContent = `${sel.name} · ใส่อยู่`;
+    act.onclick = () => shopDo("/api/shop/wear", { slot: sel.slot, item: "" }, "ถอดแล้ว");
+  } else {
+    act.textContent = "ใส่"; msg.textContent = `${sel.name} · มีแล้ว`;
+    act.onclick = () => shopDo("/api/shop/wear", { slot: sel.slot, item: sel.key }, "ใส่แล้ว");
+  }
+}
+async function shopDo(path, body, done) {
+  const act = document.getElementById("shopAct"); act.disabled = true;
+  try { const r = await post(path, body); Object.assign(ME, r); await sync(); renderShop(); document.getElementById("shopMsg").textContent = done; }
+  catch (e) { document.getElementById("shopMsg").textContent = e.message; act.disabled = false; }
+}
 
 // =====================================================================
 //  Phone app + push notifications (service worker: /sw.js)

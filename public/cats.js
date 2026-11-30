@@ -44,8 +44,8 @@ function withPen(ctx, ox, oy, s, fn) {
   ctx.restore();
 }
 
-// c: a LOOKS entry. mood: "work" | "sleep"
-function drawCat(c, cx, cy, mood) {
+// c: a LOOKS entry. mood: "work" | "sleep". wear: { head, face, neck } item keys (ITEM_ART)
+function drawCat(c, cx, cy, mood, wear) {
   const ink = "#2a2024";
   for (const s of [-1, 1]) {
     ear(cx + s * 10, cy - 18, cx + s * 14, cx + s * 2, cy - 4, c.line);
@@ -95,7 +95,70 @@ function drawCat(c, cx, cy, mood) {
   if (c.blush) { P(cx - 11, cy + 4, 3, 1, c.blush); P(cx + 9, cy + 4, 3, 1, c.blush); }
   if (c.whisk) for (const s of [-1, 1]) { const x = s < 0 ? cx - 19 : cx + 14; P(x, cy + 4, 6, 1, c.whisk); P(x, cy + 6, 6, 1, c.whisk); }
   if (c.collar) { P(cx - 8, cy + 10, 17, 2, c.collar); ell(cx, cy + 12, 2, 2, "#f9c9d8"); P(cx, cy + 12, 1, 1, c.collar); }
+  if (wear) for (const slot of ["neck", "face", "head"]) { const a = ITEM_ART[wear[slot]]; if (a && a.slot === slot) a.draw(cx, cy); }
 }
+
+// accessories bought with stars (server.js ITEMS lists the same keys and slots). Drawn in cat pixels; head centre is (cx, cy)
+const ITEM_ART = {
+  glasses: { slot: "face", draw(cx, cy) {
+    const k = "#2a2024";
+    for (const s of [-1, 1]) { const ex = cx + s * 6, ey = cy + 1; P(ex - 3, ey - 4, 7, 1, k); P(ex - 3, ey + 4, 7, 1, k); P(ex - 4, ey - 3, 1, 7, k); P(ex + 4, ey - 3, 1, 7, k); }
+    P(cx - 2, cy, 4, 1, k); P(cx - 13, cy - 1, 3, 1, k); P(cx + 11, cy - 1, 3, 1, k);
+  } },
+  sunglasses: { slot: "face", draw(cx, cy) {
+    for (const s of [-1, 1]) { const ex = cx + s * 6, ey = cy + 1; P(ex - 4, ey - 3, 9, 6, "#1d1d26"); P(ex - 3, ey - 2, 3, 1, "#6b7a99"); P(ex - 3, ey + 3, 7, 1, "#1d1d26"); }
+    P(cx - 2, cy - 1, 4, 1, "#1d1d26"); P(cx - 14, cy - 1, 4, 1, "#1d1d26"); P(cx + 11, cy - 1, 4, 1, "#1d1d26");
+  } },
+  heart_glasses: { slot: "face", draw(cx, cy) {
+    const c = "#ef4f86";
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 6, ey = cy + 1;
+      P(ex - 4, ey - 3, 3, 1, c); P(ex + 1, ey - 3, 3, 1, c); P(ex - 5, ey - 2, 10, 2, c); P(ex - 4, ey, 8, 1, c);
+      P(ex - 3, ey + 1, 6, 1, c); P(ex - 2, ey + 2, 4, 1, c); P(ex - 1, ey + 3, 2, 1, c); P(ex - 3, ey - 2, 1, 1, "#ffd1e0");
+    }
+    P(cx - 1, cy - 1, 2, 1, c);
+  } },
+  party_hat: { slot: "head", draw(cx, cy) {
+    for (let y = cy - 29; y <= cy - 10; y++) { const hw = Math.round((y - (cy - 30)) / 20 * 7); P(cx - hw, y, hw * 2 + 1, 1, Math.floor((y - cy) / 4) % 2 ? "#7fb2ff" : "#ffd36b"); }
+    P(cx - 8, cy - 10, 17, 1, "#ffffff"); ell(cx, cy - 31, 2, 2, "#ef6f9a");
+  } },
+  beanie: { slot: "head", draw(cx, cy) {
+    ell(cx, cy - 9, 12, 5, "#e0697f"); P(cx - 12, cy - 7, 25, 3, "#c24c63");
+    for (let x = cx - 11; x <= cx + 11; x += 3) P(x, cy - 7, 1, 3, "#e0697f");
+    ell(cx, cy - 15, 2, 2, "#ffffff");
+  } },
+  cap: { slot: "head", draw(cx, cy) {
+    ell(cx - 1, cy - 10, 10, 4, "#4a7fd6"); P(cx + 5, cy - 8, 11, 2, "#2f5fae"); P(cx - 2, cy - 15, 2, 1, "#2f5fae"); P(cx - 6, cy - 11, 3, 2, "#ffffff");
+  } },
+  bunny_ears: { slot: "head", draw(cx, cy) {
+    for (const s of [-1, 1]) { const x = cx + s * 5; ell(x, cy - 24, 4, 10, "#d9c9d0"); ell(x, cy - 24, 3, 9, "#ffffff"); ell(x, cy - 23, 1, 6, "#f5a3bb"); }
+    P(cx - 9, cy - 14, 19, 2, "#f5a3bb");
+  } },
+  crown: { slot: "head", draw(cx, cy) {
+    const g1 = "#f5c542", g2 = "#d19a1c";
+    P(cx - 8, cy - 15, 17, 4, g1); P(cx - 8, cy - 12, 17, 1, g2);
+    P(cx - 8, cy - 19, 3, 4, g1); P(cx - 1, cy - 20, 3, 5, g1); P(cx + 6, cy - 19, 3, 4, g1);
+    P(cx, cy - 14, 1, 1, "#e0474c"); P(cx - 5, cy - 14, 1, 1, "#4a7fd6"); P(cx + 5, cy - 14, 1, 1, "#4a7fd6");
+  } },
+  bow: { slot: "head", draw(cx, cy) {
+    const bx = cx + 9, by = cy - 12, c = "#ef6f9a";
+    P(bx - 5, by - 3, 2, 7, c); P(bx - 3, by - 2, 2, 5, c); P(bx + 4, by - 3, 2, 7, c); P(bx + 2, by - 2, 2, 5, c); P(bx - 1, by - 1, 3, 3, "#c8456f");
+  } },
+  flower: { slot: "head", draw(cx, cy) {
+    const fx = cx - 9, fy = cy - 12, c = "#f7a1c4";
+    P(fx - 1, fy - 3, 3, 2, c); P(fx - 1, fy + 2, 3, 2, c); P(fx - 3, fy - 1, 2, 3, c); P(fx + 2, fy - 1, 2, 3, c); P(fx - 1, fy - 1, 3, 3, "#ffd36b");
+  } },
+  scarf: { slot: "neck", draw(cx, cy) {
+    P(cx - 11, cy + 9, 23, 3, "#e0474c"); P(cx - 11, cy + 10, 23, 1, "#ff8a8a"); P(cx + 5, cy + 11, 4, 6, "#e0474c"); P(cx + 5, cy + 16, 1, 1, "#ff8a8a"); P(cx + 7, cy + 16, 1, 1, "#ff8a8a");
+  } },
+  bowtie: { slot: "neck", draw(cx, cy) {
+    const bx = cx, by = cy + 12, c = "#d8344a";
+    P(bx - 5, by - 2, 2, 5, c); P(bx - 3, by - 1, 2, 3, c); P(bx + 4, by - 2, 2, 5, c); P(bx + 2, by - 1, 2, 3, c); P(bx - 1, by - 1, 3, 3, "#9e1f30");
+  } },
+  bell: { slot: "neck", draw(cx, cy) {
+    P(cx - 8, cy + 10, 17, 2, "#4a7fd6"); ell(cx, cy + 13, 2, 2, "#ffd36b"); P(cx, cy + 14, 1, 1, "#a37a10"); P(cx - 1, cy + 12, 1, 1, "#fff3c4");
+  } },
+};
 
 // paws hooked over the monitor's top edge (the edge slopes down to the right)
 function drawPaws(c, topY, typing, tick) {
@@ -114,12 +177,13 @@ function drawZzz(tick) {
   }
 }
 
-// small cat portrait as a data URL (cached per look)
+// small cat portrait as a data URL (cached per look + what it wears); room above the head for hats and ears
 const CAT_ICONS = {};
-function catIcon(lookKey) {
+function catIcon(lookKey, wear) {
   if (!LOOKS[lookKey]) lookKey = "cream";
-  if (CAT_ICONS[lookKey]) return CAT_ICONS[lookKey];
+  const id = lookKey + JSON.stringify(wear || {});
+  if (CAT_ICONS[id]) return CAT_ICONS[id];
   const c = document.createElement("canvas"); c.width = c.height = 88;
-  withPen(c.getContext("2d"), 44, 50, 2, () => drawCat(LOOKS[lookKey], 0, 0, "work"));
-  return CAT_ICONS[lookKey] = c.toDataURL();
+  withPen(c.getContext("2d"), 44, 56, 1.65, () => drawCat(LOOKS[lookKey], 0, 0, "work", wear));
+  return CAT_ICONS[id] = c.toDataURL();
 }
