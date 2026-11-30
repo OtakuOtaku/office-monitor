@@ -235,6 +235,9 @@ function thaiDate(d) {
   try { return new Date(d + "T00:00:00+07:00").toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" }); }
   catch { return d; }
 }
+// the admin who assigned a task manages it (close, send back, reopen, delete) and is the only admin who sees it.
+// If that person was deleted or is no longer an admin, any admin can take the task over.
+const canManage = (t, u) => u.role === "admin" && (t.by === u.username || (findUser(t.by) || {}).role !== "admin");
 const nameOf = (username) => (findUser(username) || {}).name || username;
 
 // ---------------------------------------------------------------- helpers
@@ -337,10 +340,10 @@ const server = http.createServer((req, res) => {
         const online = !!pr && now - pr.lastSeen < ONLINE_MS;
         return { ...publicUser(u), online, visible: online && pr.visible };
       }),
-      // members only see their own tasks, and task notes in the chat only reach the two people on the task (msg.to)
-      messages: (since ? chat.filter((m) => m.id > since) : chat.slice(-100)).filter((m) => admin || !m.to || m.to.includes(me.username)),
+      // everyone only sees tasks they were given or manage, and task notes in the chat only reach the two people on the task (msg.to)
+      messages: (since ? chat.filter((m) => m.id > since) : chat.slice(-100)).filter((m) => !m.to || m.to.includes(me.username)),
       statuses: [...statuses.values()],
-      tasks: admin ? tasks : tasks.filter((t) => t.assignee === me.username || t.by === me.username),
+      tasks: tasks.filter((t) => t.assignee === me.username || canManage(t, me)),
       now,
       today: thaiToday(),
     });
@@ -440,7 +443,7 @@ const server = http.createServer((req, res) => {
     return readJson(req, 4096, (err, b) => {
       const t = tasks.find((x) => x.id === Number(tm[1]));
       if (!t) return send(res, 404, { error: "ไม่พบงาน" });
-      const act = tm[2], mine = t.assignee === me.username, text = str(b.text, 1000);
+      const act = tm[2], mine = t.assignee === me.username, boss = canManage(t, me), text = str(b.text, 1000);
       const note = (msg) => addChat({ user: me.username, sys: true, to: [t.assignee, t.by], text: msg });
       const award = (sign) => {                 // fixed points for the assignee when a task is closed
         const u = findUser(t.assignee); if (!u) return;
@@ -467,15 +470,15 @@ const server = http.createServer((req, res) => {
       };
       if (act === "accept")   return move("doing",  mine && t.status === "new", `🔨 รับงาน "${t.title}"`);
       if (act === "submit")   return move("review", mine && (t.status === "new" || t.status === "doing"), `📤 ส่งงาน "${t.title}" รอตรวจ`);
-      if (act === "close")    return move("done",   admin && t.status !== "done", `✅ ปิดงาน "${t.title}" ของ ${nameOf(t.assignee)} +${TASK_POINTS[t.priority] || 10} คะแนน`, () => award(1));
-      if (act === "sendback") return move("doing",  admin && t.status === "review", `↩️ ส่งงาน "${t.title}" กลับไปแก้${text ? `: ${text}` : ""}`);
-      if (act === "reopen")   return move("doing",  admin && t.status === "done", `🔁 เปิดงาน "${t.title}" ใหม่`, () => award(-1));
+      if (act === "close")    return move("done",   boss && t.status !== "done", `✅ ปิดงาน "${t.title}" ของ ${nameOf(t.assignee)} +${TASK_POINTS[t.priority] || 10} คะแนน`, () => award(1));
+      if (act === "sendback") return move("doing",  boss && t.status === "review", `↩️ ส่งงาน "${t.title}" กลับไปแก้${text ? `: ${text}` : ""}`);
+      if (act === "reopen")   return move("doing",  boss && t.status === "done", `🔁 เปิดงาน "${t.title}" ใหม่`, () => award(-1));
       if (act === "delete") {
-        if (!admin) return send(res, 403, { error: "เฉพาะ admin" });
+        if (!boss) return send(res, 403, { error: "เฉพาะคนที่สั่งงานนี้" });
         tasks.splice(tasks.indexOf(t), 1); saveTasks();
         return send(res, 200, { ok: true });
       }
-      if (!admin && !mine) return send(res, 403, { error: "คอมเมนต์ได้เฉพาะคนสั่งและคนรับงาน" });
+      if (!boss && !mine) return send(res, 403, { error: "คอมเมนต์ได้เฉพาะคนสั่งและคนรับงาน" });
       if (!text) return send(res, 400, { error: "ใส่ข้อความก่อน" });
       t.comments.push({ by: me.username, t: Date.now(), text });
       if (t.comments.length > 200) t.comments.shift();

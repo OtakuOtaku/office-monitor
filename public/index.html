@@ -853,6 +853,8 @@ let tFilter = null, tOpen = null, tShowDone = false;
 const tView = document.getElementById("taskView"), cView = document.getElementById("chatView");
 const isLate = t => t.due && t.status !== "done" && t.due < TODAY;
 const isAdmin = () => ME && ME.role === "admin";
+// same rule as server.js canManage(): the admin who assigned it (or any admin if that person is gone / no longer admin)
+const canManage = t => isAdmin() && (t.by === ME.username || (BYNAME[t.by] || {}).role !== "admin");
 
 function taskCountBySeat() {
   const out = {};
@@ -900,7 +902,7 @@ phone.addEventListener("change", () => { if (!phone.matches && TAB === "room") s
 function renderTasks() {
   if (!ME) return;
   if (!tFilter) tFilter = isAdmin() ? "given" : "mine";
-  const todo = TASKS.filter(t => (t.assignee === ME.username && (t.status === "new" || t.status === "doing")) || (isAdmin() && t.by === ME.username && t.status === "review")).length;
+  const todo = TASKS.filter(t => (t.assignee === ME.username && (t.status === "new" || t.status === "doing")) || (canManage(t) && t.status === "review")).length;
   const badge = document.getElementById("taskBadge"), dot = document.getElementById("taskDot");
   badge.hidden = dot.hidden = !todo; badge.textContent = dot.textContent = todo;
   if (todo !== lastAppBadge && navigator.setAppBadge) {         // number on the installed app's icon
@@ -909,7 +911,7 @@ function renderTasks() {
   }
   if (tView.hidden) return;
 
-  const filters = [["mine", "งานของฉัน"], ...(isAdmin() ? [["given", "ที่ฉันสั่ง"], ["all", "ทั้งหมด"]] : [])];   // members only get their own tasks from the server
+  const filters = [["mine", "งานของฉัน"], ...(isAdmin() ? [["given", "ที่ฉันสั่ง"]] : [])];   // the server only sends tasks I was given or assigned
   const fEl = document.getElementById("tFilters");
   fEl.innerHTML = filters.map(([k, v]) => `<button data-f="${k}" class="${tFilter === k ? "on" : ""}">${v}</button>`).join("")
     + `<button data-f="done" class="${tShowDone ? "on" : ""}">${tShowDone ? "ซ่อน" : "แสดง"}งานที่ปิดแล้ว</button>`;
@@ -919,7 +921,7 @@ function renderTasks() {
   const list = document.getElementById("tlist");
   const order = { review:0, new:1, doing:2, done:3 };
   const shown = TASKS
-    .filter(t => tFilter === "mine" ? t.assignee === ME.username : tFilter === "given" ? t.by === ME.username : true)
+    .filter(t => tFilter === "mine" ? t.assignee === ME.username : tFilter === "given" ? canManage(t) : true)
     .filter(t => tShowDone || t.status !== "done")
     .sort((a, b) => order[a.status] - order[b.status] || (b.priority === "urgent") - (a.priority === "urgent")
                    || (a.due || "9999").localeCompare(b.due || "9999") || b.created - a.created);
@@ -943,11 +945,11 @@ function taskCard(t) {
   const acts = [];
   if (mine && t.status === "new") acts.push(["accept", "🔨 รับงาน", "main"]);
   if (mine && (t.status === "new" || t.status === "doing")) acts.push(["submit", "📤 ส่งงาน (เสร็จแล้ว)", t.status === "doing" ? "main" : ""]);
-  if (isAdmin() && t.status === "review") acts.push(["close", `✅ ตรวจผ่าน ปิดงาน (+${TASK_POINTS[t.priority]})`, "main"], ["sendback", "↩️ ส่งกลับแก้", "warn"]);
-  if (isAdmin() && (t.status === "new" || t.status === "doing")) acts.push(["close", "✅ ปิดงาน", ""]);
-  if (isAdmin() && t.status === "done") acts.push(["reopen", "🔁 เปิดใหม่", ""]);
-  if (isAdmin()) acts.push(["delete", "🗑 ลบ", "danger"]);
-  const canTalk = isAdmin() || mine;
+  if (canManage(t) && t.status === "review") acts.push(["close", `✅ ตรวจผ่าน ปิดงาน (+${TASK_POINTS[t.priority]})`, "main"], ["sendback", "↩️ ส่งกลับแก้", "warn"]);
+  if (canManage(t) && (t.status === "new" || t.status === "doing")) acts.push(["close", "✅ ปิดงาน", ""]);
+  if (canManage(t) && t.status === "done") acts.push(["reopen", "🔁 เปิดใหม่", ""]);
+  if (canManage(t)) acts.push(["delete", "🗑 ลบ", "danger"]);
+  const canTalk = canManage(t) || mine;
   return `<div class="task st-${t.status}${late ? " late" : ""}" data-id="${t.id}">
     <div class="head">
       <div class="r1">${t.priority === "urgent" ? `<span class="pri">🔥 ด่วน</span>` : ""}<span class="ttl">${esc(t.title)}</span><span class="tst st-${t.status}">${TASK_STATUS[t.status]}</span></div>
@@ -1103,7 +1105,7 @@ function openFromUrl(url) {
   if (tab === "chat" || tab === "tasks" || tab === "room") setTab(tab);
   if (task && TASKS.some(t => t.id === task)) {
     const t = TASKS.find(x => x.id === task);
-    if (!(tFilter === "all" || (tFilter === "mine" && t.assignee === ME.username) || (tFilter === "given" && t.by === ME.username))) tFilter = "all";
+    if (!(tFilter === "all" || (tFilter === "mine" && t.assignee === ME.username) || (tFilter === "given" && canManage(t)))) tFilter = canManage(t) ? "given" : "mine";
     if (t.status === "done") tShowDone = true;
     tOpen = task; document.getElementById("tlist").dataset.html = ""; renderTasks();
     document.querySelector(`.task[data-id="${task}"]`)?.scrollIntoView({ block: "center" });
