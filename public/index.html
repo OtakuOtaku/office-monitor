@@ -508,6 +508,43 @@ function monitorBack(x, y, w, glow, body = "#3d3541") {
   cube(x + w / 2 - 0.06, y + 0.02, 0.12, 0.08, 6, 30, shade(body, 0.1));    // stand
   cube(x, y, w, 0.09, 24, 34, body);
   if (glow) poly([iso(x, y, 58), iso(x + w, y, 58), iso(x + w, y + 0.09, 58), iso(x, y + 0.09, 58)], glow, glow, 2);
+  if (glow && glow !== SCREEN_IDLE) { screenGlow(x, y, w, 58, glow); neonLoop(x, y + 0.09, w, glow); }
+}
+// moving light on a working screen: a soft pulsing glow above it and a bright spot running along the top edge
+const SCREEN_IDLE = "#d7dfef";            // screen of someone with the app in the background: no moving light
+function screenGlow(x, y, w, z, glow) {
+  const t = Date.now() / 1500 + x * 0.37;   // every desk at its own pace
+  g.save(); g.globalAlpha = 0.16 + 0.08 * Math.sin(t * 4);
+  poly([iso(x - 0.06, y, z), iso(x + w + 0.06, y, z), iso(x + w + 0.06, y, z + 10), iso(x - 0.06, y, z + 10)], glow);
+  g.globalAlpha = 0.1 + 0.05 * Math.sin(t * 4);
+  poly([iso(x - 0.12, y, z), iso(x + w + 0.12, y, z), iso(x + w + 0.12, y, z + 18), iso(x - 0.12, y, z + 18)], glow);
+  g.restore();
+  const a = x + (t % 1) * (w - 0.28);
+  poly([iso(a, y, z), iso(a + 0.28, y, z), iso(a + 0.28, y + 0.09, z), iso(a, y + 0.09, z)], "#ffffff", "rgba(255,255,255,.95)", 2.4);
+}
+// neon light running round the edge of the screen's back (the side we see), with a fading tail
+function neonLoop(x, y, w, glow, z0 = 35, z1 = 57) {
+  const Wp = w * 36, Hp = z1 - z0, L = 2 * (Wp + Hp);                    // rough on-screen lengths of the four edges
+  const at = d => {
+    d = ((d % L) + L) % L;
+    if (d < Wp) return iso(x + d / Wp * w, y, z0);                      // bottom, left to right
+    d -= Wp; if (d < Hp) return iso(x + w, y, z0 + d);                  // up the right side
+    d -= Hp; if (d < Wp) return iso(x + w - d / Wp * w, y, z1);         // top, right to left
+    d -= Wp; return iso(x, y, z1 - d);                                  // down the left side
+  };
+  g.save();
+  g.globalAlpha = 0.4; g.strokeStyle = glow; g.lineWidth = 1;
+  g.beginPath(); [[x, z0], [x + w, z0], [x + w, z1], [x, z1]].forEach(([a, z], i) => i ? g.lineTo(...iso(a, y, z)) : g.moveTo(...iso(a, y, z))); g.closePath(); g.stroke();
+  g.lineCap = "round"; g.shadowColor = glow; g.shadowBlur = 7 * K;
+  const head = Date.now() / 7 + x * 97;                                  // every desk at its own place on the loop
+  for (const start of [head, head + L / 2]) {
+    for (let i = 0; i < 12; i++) {
+      const p0 = at(start - i * 3), p1 = at(start - i * 3 - 3.2);
+      g.globalAlpha = 1 - i / 12; g.lineWidth = 2.6 - i * 0.12; g.strokeStyle = i < 2 ? "#ffffff" : glow;
+      g.beginPath(); g.moveTo(...p0); g.lineTo(...p1); g.stroke();
+    }
+  }
+  g.restore();
 }
 
 function drawSeat(id) {
@@ -540,7 +577,7 @@ function drawSeat(id) {
   if (wear.pc === "gaming_pc") gamingTower(x, y);                        // stands on the floor beside the desk
   deskAt(x, y, w, d);
   cube(x + 1.3, y + 0.65, 0.2, 0.2, 7, 30, look ? (look.fur === "#fbf6f7" ? "#f5a3bb" : look.fur) : "#d8c8d0");   // mug
-  drawPC(wear.pc, x, y, online ? (u.visible ? "#7fb2ff" : "#d7dfef") : null);
+  drawPC(wear.pc, x, y, online ? (u.visible ? "#7fb2ff" : SCREEN_IDLE) : null);
   drawDeco(wear.deco, x, y);
   cube(x + w - 0.25, y + d - 0.12, 0.12, 0.08, 3, 30, online ? "#3ecf8e" : "#8a7f88");      // LED
   if (away) {                                       // status icon where the cat would be
@@ -564,6 +601,7 @@ function drawPC(kind, x, y, glow) {
     const logo = glow ? "#ff8fb3" : "#b9bcc6";
     blob(x + 0.9, y + 0.4, 38, 2.6, logo); for (const [dx, dz] of [[-0.09, 5], [0, 6.5], [0.09, 5]]) blob(x + 0.9 + dx, y + 0.4, 38 + dz, 1.2, logo);
     if (glow) poly([iso(x + 0.45, y + 0.34, 49), iso(x + 1.35, y + 0.34, 49), iso(x + 1.35, y + 0.4, 49), iso(x + 0.45, y + 0.4, 49)], glow, glow, 1.5);
+    if (glow && glow !== SCREEN_IDLE) { screenGlow(x + 0.45, y + 0.34, 0.9, 49, glow); neonLoop(x + 0.45, y + 0.4, 0.9, glow, 32, 48); }
     return;
   }
   const gaming = kind === "gaming_pc";
