@@ -658,14 +658,18 @@ async function refresh() {
     history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : ""));
   }
 })();
-let dev = null, mySeat = "", devUser = "", devBad = "";
+let dev = null, mySeat = "", devUser = "", devBad = "", myLogin = "";
 try { dev = JSON.parse(localStorage.getItem("om-dev") || "null"); } catch {}
+// asks the server who we are: the web login (LOGIN_SEATS gives it a desk) and/or this PC's shortcut key
 async function whoami() {
-  if (!dev) return;
   try {
-    const r = await fetch("/api/whoami?" + new URLSearchParams(dev)).then(r => r.json());
-    if (r.ok) { dev.pc = r.pc; mySeat = r.seat || ""; devUser = (r.user || "").split("\\").pop(); }
-    else { devBad = dev.pc; dev = null; localStorage.removeItem("om-dev"); }
+    const r = await fetch("/api/whoami?" + new URLSearchParams(dev || {})).then(r => r.json());
+    myLogin = r.login || "";
+    mySeat = r.seat || "";
+    if (dev) {
+      if (r.ok) { dev.pc = r.pc; devUser = (r.user || "").split("\\").pop(); }
+      else { devBad = dev.pc; dev = null; localStorage.removeItem("om-dev"); }
+    }
   } catch {}
 }
 const devParams = () => dev ? { pc: dev.pc, k: dev.k } : {};
@@ -678,7 +682,9 @@ const fmtTime = t => new Date(t).toLocaleTimeString("th-TH", { hour:"2-digit", m
 
 function renderCompose(err = "") {
   const box = document.getElementById("compose");
-  const where = dev
+  const where = myLogin
+    ? `เข้าระบบเป็น <b>${esc(myLogin)}</b> · ${mySeat ? `โต๊ะ ${mySeat}` : "ยังไม่มีโต๊ะประจำ"}`
+    : dev
     ? (mySeat ? `เครื่องนี้คือ <b>${esc(dev.pc)}</b> · โต๊ะ ${mySeat}` : `เครื่องนี้คือ <b>${esc(dev.pc)}</b> · ยังไม่มีโต๊ะประจำ`)
     : devBad
     ? `<span class="err">ทางลัดของ <b>${esc(devBad)}</b> ใช้ไม่ได้ (Token ไม่ตรงกับ AGENT_TOKEN บน Railway) ให้รัน shortcut.ps1 ใหม่ด้วย Token ที่ถูกต้อง</span> · ตอนนี้เข้าแบบแขก`
@@ -686,7 +692,7 @@ function renderCompose(err = "") {
   if (!me) {
     box.innerHTML = `
       <div class="whoami" style="align-items:flex-start">${CATS[mySeat] ? `<img src="${catIcon(mySeat)}" style="width:40px;height:40px;image-rendering:pixelated">` : ""}<span>${where}</span></div>
-      <div class="r"><input type="text" id="myName" maxlength="30" placeholder="ชื่อของคุณ" value="${esc(devUser)}"><button id="joinBtn">เข้าแชท</button></div>
+      <div class="r"><input type="text" id="myName" maxlength="30" placeholder="ชื่อของคุณ" value="${esc(devUser || myLogin)}"><button id="joinBtn">เข้าแชท</button></div>
       ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
     const join = () => {
       const name = document.getElementById("myName").value.trim();
@@ -700,8 +706,8 @@ function renderCompose(err = "") {
     return;
   }
   box.innerHTML = `
-    <div class="whoami">${avatar(mySeat, "", me.name)} คุยในชื่อ <b>${esc(me.name)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : dev ? ` · ${esc(dev.pc)}` : " · แขก"} · <a id="changeMe">เปลี่ยนชื่อ</a></div>
-    ${!dev ? `<div class="whoami">${devBad ? `<span class="err">ทางลัดของ ${esc(devBad)} ใช้ไม่ได้ (Token ไม่ตรง) ให้รัน shortcut.ps1 ใหม่</span>` : `เป็นแขกอยู่ · จะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด Office Monitor บนเดสก์ท็อป`}</div>` : ""}
+    <div class="whoami">${avatar(mySeat, "", me.name)} คุยในชื่อ <b>${esc(me.name)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : myLogin ? ` · บัญชี ${esc(myLogin)}` : dev ? ` · ${esc(dev.pc)}` : " · แขก"} · <a id="changeMe">เปลี่ยนชื่อ</a></div>
+    ${!dev && !myLogin ? `<div class="whoami">${devBad ? `<span class="err">ทางลัดของ ${esc(devBad)} ใช้ไม่ได้ (Token ไม่ตรง) ให้รัน shortcut.ps1 ใหม่</span>` : `เป็นแขกอยู่ · จะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด Office Monitor บนเดสก์ท็อป`}</div>` : ""}
     <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button id="sendBtn">ส่ง</button></div>
     ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
   box.querySelector(".whoami img, .whoami .ph")?.setAttribute("style", "width:22px;height:22px;image-rendering:pixelated");
@@ -780,7 +786,11 @@ fit();
 window.addEventListener("resize", () => { fit(); render(); renderBubbles(); });
 render();
 refresh();
-whoami().then(() => { renderCompose(); pollChat(); });
+whoami().then(() => {
+  // logged-in people join the chat straight away under their login name
+  if (!me && myLogin) { me = { name: myLogin }; localStorage.setItem("om-me", JSON.stringify(me)); }
+  renderCompose(); pollChat();
+});
 setInterval(refresh, DEMO ? 2000 : 5000);
 setInterval(pollChat, 2000);
 setInterval(render, 150);

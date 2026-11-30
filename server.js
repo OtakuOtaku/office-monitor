@@ -3,6 +3,7 @@
 //   AGENT_TOKEN  (required) token agents send as "Authorization: Bearer ..."
 //   DASH_USER / DASH_PASS (optional) basic auth for the dashboard
 //   DASH_USERS   (optional) more logins: "user1:pass1,user2:pass2"
+//   LOGIN_SEATS  (optional) desk per login for the chat: "user1=1,user2=2"
 //   OFFLINE_SEC  (optional, default 30) seconds without a report => offline
 //   PORT         (Railway sets this)
 
@@ -100,6 +101,33 @@ for (const pair of (process.env.DASH_USERS || "").split(",")) {
   if (u) DASH_LOGINS.set(u, pair.slice(i + 1).trim());
 }
 
+// which login name the browser used ("" when logins are off or none was sent)
+function loginOf(req) {
+  if (!DASH_LOGINS.size) return "";
+  const h = req.headers.authorization || "";
+  if (!h.startsWith("Basic ")) return "";
+  const s = Buffer.from(h.slice(6), "base64").toString();
+  const i = s.indexOf(":");
+  return i > 0 ? s.slice(0, i) : "";
+}
+// LOGIN_SEATS="yuyu=1,nok=2": a login always gets that desk's cat, from any browser
+function loginSeats() {
+  const out = {};
+  for (const pair of (process.env.LOGIN_SEATS || "").split(",")) {
+    const i = pair.lastIndexOf("=");
+    const u = (i > 0 ? pair.slice(0, i) : "").trim(), s = pair.slice(i + 1).trim();
+    if (u && /^[1-4]$/.test(s)) out[u] = s;
+  }
+  return out;
+}
+// who is chatting: login seat first, then the device shortcut
+function identity(req, pc, k) {
+  const login = loginOf(req);
+  const dev = device(pc, k);
+  const seat = loginSeats()[login] || (dev ? dev.seat : "");
+  return { login, pc: dev ? dev.pc : "", devOk: !!dev, seat };
+}
+
 function dashAuthOk(req) {
   if (!DASH_LOGINS.size) return true;
   const h = req.headers.authorization || "";
@@ -184,21 +212,20 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === "GET" && url.pathname === "/api/whoami") {
-    const dev = device(url.searchParams.get("pc"), url.searchParams.get("k"));
-    if (!dev) return send(res, 200, { ok: false });
-    const m = [...machines.values()].find((x) => x.hostname.toUpperCase() === dev.pc);
-    return send(res, 200, { ok: true, pc: dev.pc, seat: dev.seat, user: m ? m.user : null });
+    const id = identity(req, url.searchParams.get("pc"), url.searchParams.get("k"));
+    const m = id.pc ? [...machines.values()].find((x) => x.hostname.toUpperCase() === id.pc) : null;
+    return send(res, 200, { ok: id.devOk, pc: id.pc, seat: id.seat, login: id.login, user: m ? m.user : null });
   }
 
   if (req.method === "GET" && url.pathname === "/api/chat") {
     const now = Date.now();
     const name = (str(url.searchParams.get("name"), 30) || "").trim();
-    const dev = device(url.searchParams.get("pc"), url.searchParams.get("k"));
-    if (name) viewers.set(name, { name, seat: dev ? dev.seat : "", lastSeen: now });
+    const id = identity(req, url.searchParams.get("pc"), url.searchParams.get("k"));
+    if (name) viewers.set(name, { name, seat: id.seat, member: !!(id.login || id.devOk), lastSeen: now });
     for (const [k, v] of viewers) if (now - v.lastSeen > 15000) viewers.delete(k);
     const since = Number(url.searchParams.get("since")) || 0;
     const messages = since ? chat.filter((m) => m.id > since) : chat.slice(-100);
-    const online = [...viewers.values()].map(({ name, seat }) => ({ name, seat }));
+    const online = [...viewers.values()].map(({ name, seat, member }) => ({ name, seat, member }));
     return send(res, 200, { messages, online });
   }
 
@@ -208,8 +235,8 @@ const server = http.createServer((req, res) => {
       const name = (str(b.name, 30) || "").trim();
       const text = (str(b.text, 500) || "").trim();
       if (!name || !text) return send(res, 400, { error: "name and text required" });
-      const dev = device(b.pc, b.k);   // seat comes only from a verified device link
-      const msg = { id: ++chatSeq, t: Date.now(), name, seat: dev ? dev.seat : "", pc: dev ? dev.pc : "", text };
+      const id = identity(req, b.pc, b.k);   // seat comes only from the login or a verified device link
+      const msg = { id: ++chatSeq, t: Date.now(), name, seat: id.seat, pc: id.pc, member: !!(id.login || id.devOk), text };
       chat.push(msg);
       if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
       saveChat();
