@@ -1,7 +1,10 @@
-// Office Monitor - team app: login, isometric team room, chat, away statuses, task board.
-// No dependencies. Env vars:
+// Office Monitor - team app: login, isometric team room, chat, away statuses, task board,
+// installable on phones (PWA) with push notifications (web-push).
+// Env vars:
 //   DATA_DIR   folder on a Railway volume where everything is saved (strongly recommended: /data)
 //   PORT       (Railway sets this)
+//   VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY  optional push keys; otherwise generated once and kept in DATA_DIR/vapid.json
+//   VAPID_SUBJECT  optional contact for push services (mailto:... or https://...); defaults to the site's own https address
 // On the very first start (no users yet) old logins are imported once from
 // DASH_USER/DASH_PASS, DASH_USERS ("u:p,u2:p2"), LOGIN_SEATS ("u=1") and TASK_ADMINS ("u,u2").
 // With none of those, the login page asks to create the first admin.
@@ -10,6 +13,8 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+let webpush = null;
+try { webpush = require("web-push"); } catch { console.warn("WARNING: web-push not installed - push notifications are off (run npm install)"); }
 
 const PORT = process.env.PORT || 3000;
 const SEAT_COUNT = 10;                          // desks 1-4 right side, 5-10 left side
@@ -67,6 +72,9 @@ function newUser({ username, name, password, role, seat, cat }) {
   return u;
 }
 const publicUser = (u) => ({ username: u.username, name: u.name, role: u.role, seat: u.seat, cat: u.cat, points: u.points || 0 });
+// what each person gets pushed to their phone; changed in the app's 🔔 dialog
+const NOTIFY_DEFAULT = { mention: true, task: true, chat: false };
+const notifyOf = (u) => ({ ...NOTIFY_DEFAULT, ...(u.notify || {}) });
 
 // import the old Basic Auth logins once
 if (!users.length) {
@@ -156,6 +164,67 @@ const STATUS_TTL = 12 * 3600 * 1000;           // forgotten statuses clear thems
 const statuses = new Map(arr(loadData("statuses.json", [])).filter((s) => s.user).map((s) => [s.user, s]));
 const saveStatuses = () => saveData("statuses.json", () => [...statuses.values()]);
 
+// ---------------------------------------------------------------- push notifications
+let vapid = { publicKey: process.env.VAPID_PUBLIC_KEY || "", privateKey: process.env.VAPID_PRIVATE_KEY || "" };
+if (webpush && !(vapid.publicKey && vapid.privateKey)) {
+  vapid = loadData("vapid.json", null);
+  if (!vapid || !vapid.publicKey || !vapid.privateKey) {
+    vapid = webpush.generateVAPIDKeys();
+    saveData("vapid.json", () => vapid);
+    console.log("Generated new push keys" + (DATA_DIR ? "" : " (not saved: DATA_DIR not set, phones must re-enable notifications after a restart)"));
+  }
+}
+let siteOrigin = "";                            // learned from requests, used as the push contact
+const vapidSubject = () => process.env.VAPID_SUBJECT || siteOrigin || "mailto:office-monitor@example.com";
+// one entry per device: { user, endpoint, keys: { p256dh, auth }, ua, created }
+const pushSubs = arr(loadData("push.json", [])).filter((s) => s && s.endpoint && s.keys);
+const savePush = () => saveData("push.json", () => pushSubs);
+const dropSub = (endpoint) => { const i = pushSubs.findIndex((s) => s.endpoint === endpoint); if (i >= 0) { pushSubs.splice(i, 1); savePush(); } };
+const lookingNow = (username) => { const pr = presence.get(username); return !!pr && pr.visible && Date.now() - pr.lastSeen < 6000; };
+
+// send { title, body, url, tag } to every device of these people.
+// kinds: the person gets it if any of these settings is on. People looking at the app right now are skipped (they see it already).
+function pushTo(usernames, kinds, payload, { force = false } = {}) {
+  if (!webpush) return 0;
+  let sent = 0;
+  for (const name of new Set(usernames)) {
+    const u = findUser(name);
+    if (!u) continue;
+    const pref = notifyOf(u);
+    if (!force && (!kinds.some((k) => pref[k]) || lookingNow(name))) continue;
+    for (const s of pushSubs.filter((x) => x.user === name)) {
+      sent++;
+      webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), {
+        TTL: 6 * 3600, urgency: kinds.length === 1 && kinds[0] === "chat" ? "normal" : "high",
+        vapidDetails: { subject: vapidSubject(), publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+      }).catch((e) => {
+        if (e.statusCode === 404 || e.statusCode === 410) dropSub(s.endpoint);   // the phone unsubscribed or the app was removed
+        else console.warn("push to " + name + " failed: " + (e.statusCode || "") + " " + String(e.body || e.message || "").slice(0, 200));
+      });
+    }
+  }
+  return sent;
+}
+
+// "@name" or "@username" anywhere in a message (longest name wins, works next to Thai text); @all / @ทุกคน = everyone
+function mentionsIn(text) {
+  const keys = [];
+  for (const u of users) {
+    keys.push([u.username.toLowerCase(), u.username]);
+    if (u.name) keys.push([u.name.toLowerCase(), u.username]);
+  }
+  keys.sort((a, b) => b[0].length - a[0].length);
+  const low = String(text).toLowerCase(), out = new Set();
+  for (let i = low.indexOf("@"); i >= 0; i = low.indexOf("@", i + 1)) {
+    if (i > 0 && /[a-z0-9._-]/.test(low[i - 1])) continue;          // e-mail addresses
+    const rest = low.slice(i + 1);
+    if (/^(all|everyone|ทุกคน)/.test(rest)) { users.forEach((u) => out.add(u.username)); continue; }
+    const k = keys.find(([key]) => key && rest.startsWith(key));
+    if (k) out.add(k[1]);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- tasks
 const TASK_POINTS = { normal: 10, urgent: 20 };
 const tasks = arr(loadData("tasks.json", []));
@@ -190,12 +259,22 @@ function sendFile(res, file, type) {
 const str = (v, max = 200) => (v == null ? "" : String(v).slice(0, max)).trim();
 
 // ---------------------------------------------------------------- server
+const PUBLIC_FILES = {
+  "/sw.js": "application/javascript; charset=utf-8",
+  "/manifest.webmanifest": "application/manifest+json; charset=utf-8",
+  "/icon-192.png": "image/png", "/icon-512.png": "image/png", "/icon-maskable.png": "image/png",
+  "/apple-touch-icon.png": "image/png", "/badge.png": "image/png",
+};
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
   const POST = req.method === "POST";
 
   if (p === "/healthz") return send(res, 200, { ok: true });
+  if (!siteOrigin && req.headers["x-forwarded-proto"] === "https" && req.headers.host) siteOrigin = "https://" + req.headers.host;
+
+  // ---- app shell files (no login: browsers fetch the manifest and icons without cookies) ----
+  if (req.method === "GET" && PUBLIC_FILES[p]) return sendFile(res, p.slice(1), PUBLIC_FILES[p]);
 
   // ---- login / setup / logout (no session needed) ----
   if (p === "/api/login-info") return send(res, 200, { setup: users.length === 0 });
@@ -252,7 +331,7 @@ const server = http.createServer((req, res) => {
     for (const [k, s] of statuses) if (now - s.since > STATUS_TTL) { statuses.delete(k); saveStatuses(); }
     const since = Number(url.searchParams.get("since")) || 0;
     return send(res, 200, {
-      me: publicUser(me),
+      me: { ...publicUser(me), notify: notifyOf(me), devices: pushSubs.filter((s) => s.user === me.username).length },
       users: users.map((u) => {
         const pr = presence.get(u.username);
         const online = !!pr && now - pr.lastSeen < ONLINE_MS;
@@ -270,7 +349,13 @@ const server = http.createServer((req, res) => {
     return readJson(req, 4096, (err, b) => {
       const text = str(b.text, 500);
       if (!text) return send(res, 400, { error: "text required" });
-      send(res, 200, addChat({ user: me.username, text }));
+      const msg = addChat({ user: me.username, text });
+      const tagged = mentionsIn(text);
+      tagged.delete(me.username);
+      const others = users.map((u) => u.username).filter((u) => u !== me.username && !tagged.has(u));
+      pushTo([...tagged], ["mention", "chat"], { title: `💬 ${me.name} เรียกคุณ`, body: text, url: "/?tab=chat", tag: "mention-" + msg.id });
+      pushTo(others, ["chat"], { title: `💬 ${me.name}`, body: text, url: "/?tab=chat", tag: "chat" });
+      send(res, 200, msg);
     });
   }
 
@@ -296,6 +381,40 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  // ---- push notifications for this person ----
+  if (req.method === "GET" && p === "/api/push/key") return send(res, 200, { key: webpush ? vapid.publicKey : "" });
+  if (POST && p === "/api/push/subscribe") {
+    return readJson(req, 4096, (err, b) => {
+      const endpoint = str(b.endpoint, 1000), keys = b.keys || {};
+      if (!/^https:\/\//.test(endpoint) || !keys.p256dh || !keys.auth) return send(res, 400, { error: "bad subscription" });
+      dropSub(endpoint);                        // a device belongs to whoever logged in on it last
+      pushSubs.push({ user: me.username, endpoint, keys: { p256dh: str(keys.p256dh, 200), auth: str(keys.auth, 100) },
+                      ua: str(req.headers["user-agent"], 200), created: Date.now() });
+      while (pushSubs.filter((s) => s.user === me.username).length > 10) pushSubs.splice(pushSubs.findIndex((s) => s.user === me.username), 1);
+      savePush();
+      send(res, 200, { ok: true });
+    });
+  }
+  if (POST && p === "/api/push/unsubscribe") {
+    return readJson(req, 4096, (err, b) => {
+      const s = pushSubs.find((x) => x.endpoint === b.endpoint);
+      if (s && s.user === me.username) dropSub(s.endpoint);
+      send(res, 200, { ok: true });
+    });
+  }
+  if (POST && p === "/api/push/test") {
+    const n = pushTo([me.username], [], { title: "🔔 ทดสอบแจ้งเตือน", body: "ถ้าเห็นข้อความนี้ แปลว่าเครื่องนี้รับแจ้งเตือนได้แล้ว 🐾", url: "/", tag: "test" }, { force: true });
+    return send(res, n ? 200 : 400, n ? { ok: true, devices: n } : { error: "ยังไม่มีเครื่องที่เปิดแจ้งเตือนไว้" });
+  }
+  if (POST && p === "/api/me/notify") {
+    return readJson(req, 1024, (err, b) => {
+      const cur = notifyOf(me);
+      for (const k of Object.keys(NOTIFY_DEFAULT)) if (typeof b[k] === "boolean") cur[k] = b[k];
+      me.notify = cur; saveUsers();
+      send(res, 200, cur);
+    });
+  }
+
   // ---- tasks: admins assign/close/send back/reopen/delete; the assignee accepts and submits ----
   if (POST && p === "/api/tasks") {
     if (!admin) return send(res, 403, { error: "เฉพาะ admin สั่งงานได้" });
@@ -310,6 +429,8 @@ const server = http.createServer((req, res) => {
       if (tasks.length > 2000) { const i = tasks.findIndex((x) => x.status === "done"); tasks.splice(i < 0 ? 0 : i, 1); }
       saveTasks();
       addChat({ user: me.username, sys: true, text: `📋 สั่งงาน "${t.title}" ให้ ${nameOf(assignee)}${due ? ` (ส่ง ${thaiDate(due)})` : ""}${t.priority === "urgent" ? " 🔥 ด่วน" : ""}` });
+      if (assignee !== me.username) pushTo([assignee], ["task"], { title: `📋 งานใหม่จาก ${me.name}${t.priority === "urgent" ? " 🔥 ด่วน" : ""}`,
+        body: t.title + (due ? ` · ส่ง ${thaiDate(due)}` : ""), url: "/?tab=tasks&task=" + t.id, tag: "task-" + t.id });
       send(res, 200, t);
     });
   }
@@ -326,12 +447,22 @@ const server = http.createServer((req, res) => {
         else { u.points = Math.max(0, (u.points || 0) - (t.awarded || 0)); t.awarded = 0; }
         saveUsers();
       };
+      // the other side of the task hears about it: the assigner for the assignee's actions, the assignee for everyone else's
+      const tell = (title, body) => pushTo([mine ? t.by : t.assignee].filter((u) => u !== me.username), ["task"],
+        { title, body: body || t.title, url: "/?tab=tasks&task=" + t.id, tag: "task-" + t.id });
+      const PUSH = {
+        accept:   () => tell(`🔨 ${me.name} รับงานแล้ว`),
+        submit:   () => tell(`📤 ${me.name} ส่งงานรอตรวจ`, t.title + (text ? ` · ${text}` : "")),
+        close:    () => tell(`✅ ปิดงานแล้ว +${t.awarded || 0} คะแนน`),
+        sendback: () => tell("↩️ งานถูกส่งกลับให้แก้", t.title + (text ? ` · ${text}` : "")),
+        reopen:   () => tell("🔁 งานถูกเปิดใหม่"),
+      };
       const move = (to, ok, msg, after) => {
         if (!ok) return send(res, 409, { error: "ทำขั้นตอนนี้ไม่ได้ตอนนี้" });
         t.status = to; t.updated = Date.now();
         if (text) t.comments.push({ by: me.username, t: Date.now(), text });
         if (after) after();
-        saveTasks(); note(msg); send(res, 200, t);
+        saveTasks(); note(msg); PUSH[act](); send(res, 200, t);
       };
       if (act === "accept")   return move("doing",  mine && t.status === "new", `🔨 รับงาน "${t.title}"`);
       if (act === "submit")   return move("review", mine && (t.status === "new" || t.status === "doing"), `📤 ส่งงาน "${t.title}" รอตรวจ`);
@@ -348,6 +479,7 @@ const server = http.createServer((req, res) => {
       t.comments.push({ by: me.username, t: Date.now(), text });
       if (t.comments.length > 200) t.comments.shift();
       t.updated = Date.now(); saveTasks();
+      tell(`💬 ${me.name} คอมเมนต์งาน`, `${t.title}: ${text}`);
       send(res, 200, t);
     });
   }
@@ -381,6 +513,7 @@ const server = http.createServer((req, res) => {
         if (u === me) return send(res, 400, { error: "ลบบัญชีตัวเองไม่ได้" });
         users.splice(users.indexOf(u), 1);
         dropSessionsOf(u.username); statuses.delete(u.username); saveStatuses(); saveUsers();
+        for (const s of pushSubs.filter((x) => x.user === u.username)) dropSub(s.endpoint);
         return send(res, 200, { ok: true });
       }
       return readJson(req, 4096, (err, b) => {

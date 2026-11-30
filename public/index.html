@@ -4,13 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Office · ทีมแมว</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1c1420">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Office">
 <style>
   :root { --bg:#1c1420; --card:#271d2b; --card2:#33263a; --line:#3d2f43; --txt:#f1e9ee; --dim:#a596a6;
           --ok:#3ecf8e; --warn:#f5b942; --bad:#ef5b5b; --pink:#e8879f; --k:1; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui, "Noto Sans Thai", sans-serif; }
-  header { padding:12px 20px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  header { padding:max(12px, env(safe-area-inset-top)) 20px 12px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
   h1 { font-size:18px; margin:0; }
   .sum { color:var(--dim); }
   .account { margin-left:auto; display:flex; align-items:center; gap:8px; font-size:13px; color:var(--dim); flex-wrap:wrap; }
@@ -124,7 +132,29 @@
   .task .cm { font-size:12px; } .task .cm b { margin-right:4px; } .task .cm span { color:var(--dim); margin-left:4px; font-size:11px; }
   .task .acts { display:flex; gap:6px; flex-wrap:wrap; }
 
-  dialog { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:14px; padding:18px; width:min(340px, 92vw); }
+  /* @mentions */
+  .msg .text .at { background:#ffffff1f; color:#ffd1de; border-radius:4px; padding:0 3px; font-weight:600; }
+  .msg.mine .text .at { background:#ffffff59; color:#5a1030; }
+  .msg.tome .text { box-shadow:0 0 0 2px #ffd36b; }
+  .compose { position:relative; }
+  .mpop { position:absolute; left:12px; right:12px; bottom:calc(100% - 4px); background:var(--card2); border:1px solid var(--line); border-radius:10px;
+          box-shadow:0 -6px 20px #0007; max-height:270px; overflow-y:auto; z-index:5; }
+  .mpop div { display:flex; gap:8px; align-items:center; padding:8px 10px; cursor:pointer; }
+  .mpop div.on { background:#3b2a45; }
+  .mpop img { width:24px; height:24px; image-rendering:pixelated; }
+  .mpop small { color:var(--dim); }
+
+  /* notifications dialog */
+  .ntstate { font-size:13px; background:#ffffff0a; border-radius:10px; padding:10px 12px; line-height:1.6; }
+  .ntstate.ok { color:#a8f0c8; }
+  dialog label { display:flex; gap:8px; align-items:flex-start; font-size:13px; cursor:pointer; }
+  dialog label input { margin-top:3px; }
+  dialog .hint { color:var(--dim); font-size:12px; margin:0; }
+  dialog h3 { font-size:13px; margin:6px 0 0; color:var(--dim); font-weight:600; }
+
+  .bnav { display:none; }
+
+  dialog { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:14px; padding:18px; width:min(360px, 92vw); max-height:90vh; overflow-y:auto; }
   dialog::backdrop { background:#0008; }
   dialog form { display:flex; flex-direction:column; gap:8px; }
   dialog input { background:#1d1521; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
@@ -138,6 +168,33 @@
     header { padding:10px 12px; gap:8px; }
     .account { margin-left:0; width:100%; }
   }
+
+  /* ---------- phones: app layout with a bottom tab bar ---------- */
+  @media (max-width:760px) {
+    body { display:flex; flex-direction:column; height:100vh; height:100dvh; overflow:hidden; }
+    header { padding:max(8px, env(safe-area-inset-top)) 10px 8px; gap:6px; flex-wrap:nowrap; }
+    h1 { font-size:16px; white-space:nowrap; }
+    .sum { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .account { width:auto; margin-left:auto; flex-wrap:nowrap; gap:4px; }
+    .account .nm, .account .lbl { display:none; }
+    .account a, .account button { padding:4px 7px; }
+    .layout { flex:1; min-height:0; display:block; padding:8px; width:100%; }
+    body[data-m="room"] .side, body[data-m="chat"] .roomwrap, body[data-m="tasks"] .roomwrap { display:none; }
+    .roomwrap { height:100%; overflow:auto; border-radius:14px; -webkit-overflow-scrolling:touch; }
+    .room { min-width:max(680px, calc((100dvh - 190px) * 960 / 610)); }   /* fill the screen height, swipe sideways */
+    .side { height:100%; min-height:0; }
+    .panel h2 { display:none; }
+    .bnav { display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+    .bnav button { flex:1; background:none; border:0; color:var(--dim); font:inherit; font-size:11px; padding:7px 0 6px; display:flex; flex-direction:column; align-items:center; gap:2px; position:relative; cursor:pointer; }
+    .bnav button span { font-size:21px; line-height:1; filter:grayscale(.6); }
+    .bnav button.on { color:var(--txt); }
+    .bnav button.on span { filter:none; }
+    .bnav i { position:absolute; top:3px; left:calc(50% + 8px); background:var(--bad); color:#fff; font-style:normal; font-size:10px; font-weight:700; padding:0 5px; border-radius:99px; }
+    .compose textarea, .tform input, .tform select, .tform textarea, .task textarea, dialog input { font-size:16px; }   /* stops iPhone zooming in */
+    .msg .body { max-width:85%; }
+    .stbar { flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; }
+    .stbar button { white-space:nowrap; }
+  }
 </style>
 </head>
 <body>
@@ -148,10 +205,10 @@
 </header>
 
 <div class="layout">
-  <div class="room" id="room">
+  <div class="roomwrap" id="roomwrap"><div class="room" id="room">
     <canvas id="cv"></canvas>
     <div class="ov" id="ov"></div>
-  </div>
+  </div></div>
   <div class="side">
     <div class="panel">
       <h2><span class="tabs"><button data-tab="chat" class="on">💬 แชททีม</button><button data-tab="tasks">📋 งาน <i id="taskBadge" hidden></i></button></span><span id="netState"></span></h2>
@@ -159,8 +216,9 @@
         <div class="online" id="online"></div>
         <div class="msgs" id="msgs"><div class="none">ยังไม่มีข้อความ ทักทายกันเลย 👋</div></div>
         <div class="compose">
+          <div class="mpop" id="mpop" hidden></div>
           <div class="stbar" id="stbar"></div>
-          <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button class="send" id="sendBtn">ส่ง</button></div>
+          <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… พิมพ์ @ เพื่อเรียกชื่อคน"></textarea><button class="send" id="sendBtn">ส่ง</button></div>
         </div>
       </div>
       <div class="view" id="taskView" hidden>
@@ -180,6 +238,29 @@
     </div>
   </div>
 </div>
+
+<nav class="bnav" id="bnav">
+  <button data-m="room"><span>🏠</span>ห้อง</button>
+  <button data-m="chat"><span>💬</span>แชท<i id="chatDot" hidden></i></button>
+  <button data-m="tasks"><span>📋</span>งาน<i id="taskDot" hidden></i></button>
+</nav>
+
+<dialog id="ntDlg">
+  <form method="dialog" id="ntForm">
+    <b>🔔 การแจ้งเตือน</b>
+    <div class="ntstate" id="ntState"></div>
+    <button type="button" class="main" id="ntOn" hidden>เปิดแจ้งเตือนบนเครื่องนี้</button>
+    <button type="button" class="main" id="installBtn" hidden>📲 ติดตั้งเป็นแอป</button>
+    <h3>อยากให้เด้งเมื่อไหร่</h3>
+    <label><input type="checkbox" name="mention"> มีคนพิมพ์ @ชื่อเรา ในแชท</label>
+    <label><input type="checkbox" name="task"> งานของเรา: ได้งานใหม่ / ส่งกลับแก้ / ปิดงาน / มีคนส่งงานรอตรวจ / คอมเมนต์</label>
+    <label><input type="checkbox" name="chat"> ทุกข้อความในแชท</label>
+    <p class="hint">ตอนที่เปิดหน้านี้ดูอยู่จะไม่เด้งซ้ำ · ตั้งค่านี้ใช้กับทุกเครื่องของเรา</p>
+    <p class="hint" id="ntInstallHint" hidden></p>
+    <span class="err" id="ntErr"></span>
+    <div class="r"><button type="button" id="ntTest" hidden>ส่งทดสอบ</button><button type="button" id="ntOff" hidden>ปิดบนเครื่องนี้</button><button value="close">ปิด</button></div>
+  </form>
+</dialog>
 
 <dialog id="pwDlg">
   <form id="pwForm">
@@ -240,6 +321,7 @@ let K = 1;   // device pixels per logical pixel
 
 function fit() {
   const w = room.clientWidth, dpr = window.devicePixelRatio || 1;
+  if (!w) return;                       // room tab hidden on a phone
   cv.width = Math.round(w * dpr);
   cv.height = Math.round(w * dpr * LH / LW);
   K = cv.width / LW;
@@ -512,12 +594,17 @@ function renderHeader() {
   const on = USERS.filter(u => u.online).length;
   document.getElementById("sum").textContent = `ออนไลน์ ${on} / ${USERS.length} คน`;
   const acc = document.getElementById("account");
-  const html = `<img src="${icon(ME)}" alt=""><b>${esc(ME.name)}</b>${ME.seat ? ` · โต๊ะ ${ME.seat}` : ""} · <span class="pts">⭐ ${ME.points}</span>
-    ${ME.role === "admin" ? `<a href="/admin">⚙️ หลังบ้าน</a>` : ""}<button id="pwBtn">🔑 เปลี่ยนรหัส</button><a href="/logout">ออกจากระบบ</a>`;
+  const html = `<img src="${icon(ME)}" alt=""><b class="nm">${esc(ME.name)}</b>${ME.seat ? `<span class="nm">· โต๊ะ ${ME.seat} ·</span>` : ""}<span class="pts">⭐ ${ME.points}</span>
+    <button id="ntBtn" title="การแจ้งเตือน">${PUSH_ON ? "🔔" : "🔕"}<span class="lbl"> แจ้งเตือน</span></button>
+    ${ME.role === "admin" ? `<a href="/admin" title="หลังบ้าน">⚙️<span class="lbl"> หลังบ้าน</span></a>` : ""}
+    <button id="pwBtn" title="เปลี่ยนรหัส">🔑<span class="lbl"> เปลี่ยนรหัส</span></button><button id="outBtn" title="ออกจากระบบ">🚪<span class="lbl"> ออกจากระบบ</span></button>`;
   if (acc.dataset.html !== html) {
     acc.innerHTML = html; acc.dataset.html = html;
     document.getElementById("pwBtn").onclick = () => { document.getElementById("pwErr").textContent = ""; document.getElementById("pwForm").reset(); document.getElementById("pwDlg").showModal(); };
+    document.getElementById("ntBtn").onclick = openNotify;
+    document.getElementById("outBtn").onclick = logout;
   }
+  if (ntDlg.open) renderNotify();
 }
 
 // =====================================================================
@@ -538,17 +625,41 @@ function addMessages(list) {
       continue;
     }
     const mine = ME && m.user === ME.username;
+    const parts = mentionParts(m.text);
+    const tome = !mine && parts.some(p => p.user === ME.username || p.user === "*");
+    if (!firstLoad && !mine && !chatVisible()) unread++;
     msgsEl.insertAdjacentHTML("beforeend", `
-      <div class="msg ${mine ? "mine" : ""}">
+      <div class="msg ${mine ? "mine" : ""}${tome ? " tome" : ""}">
         <img class="av" src="${icon(u)}" alt="">
         <div class="body">
           <div class="meta"><b>${esc(u.name)}</b>${u.seat ? `โต๊ะ ${u.seat} · ` : ""}${fmtTime(m.t)}</div>
-          <div class="text">${esc(m.text)}</div>
+          <div class="text">${parts.map(p => p.user ? `<span class="at">${esc(p.t)}</span>` : esc(p.t)).join("")}</div>
         </div>
       </div>`);
     if (!firstLoad && m.user) said[m.user] = { text: m.text, at: Date.now() };
   }
   if (nearBottom || firstLoad) msgsEl.scrollTop = msgsEl.scrollHeight;
+  updateDots();
+}
+
+// "@name" / "@username" (longest match, so it works right next to Thai text) and @ทุกคน; same rules as server.js mentionsIn()
+function mentionParts(text) {
+  const keys = [];
+  for (const u of USERS) { keys.push([u.username.toLowerCase(), u.username]); if (u.name) keys.push([u.name.toLowerCase(), u.username]); }
+  keys.sort((a, b) => b[0].length - a[0].length);
+  const low = text.toLowerCase(), parts = [];
+  let last = 0;
+  for (let i = low.indexOf("@"); i >= 0; i = low.indexOf("@", Math.max(i + 1, last))) {
+    if (i > 0 && /[a-z0-9._-]/.test(low[i - 1])) continue;
+    const rest = low.slice(i + 1), all = rest.match(/^(all|everyone|ทุกคน)/);
+    const k = all ? [all[0], "*"] : keys.find(([key]) => key && rest.startsWith(key));
+    if (!k) continue;
+    if (i > last) parts.push({ t: text.slice(last, i) });
+    last = i + 1 + k[0].length;
+    parts.push({ t: text.slice(i, last), user: k[1] });
+  }
+  if (last < text.length) parts.push({ t: text.slice(last) });
+  return parts;
 }
 
 function renderOnline() {
@@ -584,12 +695,53 @@ async function sendMsg() {
   const text = msgIn.value.trim();
   if (!text || sendBtn.disabled) return;
   sendBtn.disabled = true;
-  try { await post("/api/chat", { text }); msgIn.value = ""; await sync(); }
+  try { await post("/api/chat", { text }); msgIn.value = ""; closeMentionPop(); await sync(); }
   catch (e) { alert("ส่งไม่สำเร็จ: " + e.message); }
   sendBtn.disabled = false; msgIn.focus();
 }
-msgIn.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } };
+msgIn.onkeydown = e => {
+  if (!mpop.hidden && mItems.length && !e.isComposing) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); mSel = (mSel + (e.key === "ArrowDown" ? 1 : mItems.length - 1)) % mItems.length; drawMentionPop(); return; }
+    if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickMention(mSel); return; }
+    if (e.key === "Escape") { closeMentionPop(); return; }
+  }
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); }
+};
 sendBtn.onclick = sendMsg;
+
+// typing "@" opens a list of people; pick one to insert "@name "
+const mpop = document.getElementById("mpop");
+let mItems = [], mSel = 0, mStart = -1, mQ = null;
+function updateMentionPop() {
+  const pos = msgIn.selectionStart, m = msgIn.value.slice(0, pos).match(/(^|[^a-zA-Z0-9._-])@([^\s@]{0,30})$/);
+  if (!m || !ME) return closeMentionPop();
+  const q = m[2].toLowerCase();
+  if (q !== mQ) { mQ = q; mSel = 0; }
+  mStart = pos - m[2].length - 1;
+  mItems = USERS.filter(u => u.username !== ME.username && (u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)))
+    .sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name, "th")).slice(0, 6)
+    .map(u => ({ key: u.name, html: `<img src="${icon(u)}" alt="">${esc(u.name)} <small>@${esc(u.username)}${u.online ? " · ออนไลน์" : ""}</small>` }));
+  if ("ทุกคน".startsWith(q) || "all".startsWith(q)) mItems.push({ key: "ทุกคน", html: "📣 ทุกคน <small>เรียกทุกคนในทีม</small>" });
+  if (!mItems.length) return closeMentionPop();
+  drawMentionPop();
+}
+function drawMentionPop() {
+  mSel = Math.min(mSel, mItems.length - 1);
+  mpop.innerHTML = mItems.map((x, i) => `<div data-i="${i}" class="${i === mSel ? "on" : ""}">${x.html}</div>`).join("");
+  mpop.hidden = false;
+  mpop.querySelectorAll("div").forEach(d => d.onpointerdown = e => { e.preventDefault(); pickMention(Number(d.dataset.i)); });
+}
+function closeMentionPop() { mpop.hidden = true; mItems = []; mQ = null; }
+function pickMention(i) {
+  const x = mItems[i]; if (!x) return;
+  const pos = msgIn.selectionStart, v = msgIn.value, ins = "@" + x.key + " ";
+  msgIn.value = v.slice(0, mStart) + ins + v.slice(pos);
+  msgIn.selectionStart = msgIn.selectionEnd = mStart + ins.length;
+  closeMentionPop(); msgIn.focus();
+}
+msgIn.addEventListener("input", updateMentionPop);
+msgIn.addEventListener("click", updateMentionPop);
+msgIn.addEventListener("blur", () => setTimeout(closeMentionPop, 150));
 
 // =====================================================================
 //  Task board: admins assign, the assignee accepts and submits, the admin closes or sends back
@@ -610,20 +762,48 @@ function taskCountBySeat() {
   return out;
 }
 
-document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
-  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  const tasksTab = b.dataset.tab === "tasks";
-  tView.hidden = !tasksTab; cView.hidden = tasksTab;
-  document.getElementById("tlist").dataset.html = "";
-  renderTasks();
-});
+// tabs: "room" only exists on phones (bottom bar); on a computer the room is always shown next to the panel
+const phone = matchMedia("(max-width:760px)");
+let TAB = "chat", unread = 0, lastAppBadge = -1;
+const chatVisible = () => !document.hidden && !cView.hidden && !(phone.matches && TAB !== "chat");
+function setTab(tab) {
+  TAB = tab;
+  document.body.dataset.m = tab;
+  document.querySelectorAll(".bnav button").forEach(x => x.classList.toggle("on", x.dataset.m === tab));
+  if (tab === "room") {
+    requestAnimationFrame(() => {
+      fit(); render(); renderBubbles();
+      const w = document.getElementById("roomwrap");
+      if (!w.dataset.centered) { w.dataset.centered = 1; w.scrollLeft = (w.scrollWidth - w.clientWidth) * 0.75; }
+    });
+  } else {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
+    tView.hidden = tab !== "tasks"; cView.hidden = tab === "tasks";
+    document.getElementById("tlist").dataset.html = "";
+    renderTasks();
+    if (tab === "chat") msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+  updateDots();
+}
+function updateDots() {
+  if (chatVisible()) unread = 0;
+  const d = document.getElementById("chatDot");
+  d.hidden = !unread; d.textContent = unread > 99 ? "99+" : unread;
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+document.querySelectorAll(".bnav button").forEach(b => b.onclick = () => setTab(b.dataset.m));
+phone.addEventListener("change", () => { if (!phone.matches && TAB === "room") setTab("chat"); fit(); render(); renderBubbles(); });
 
 function renderTasks() {
   if (!ME) return;
   if (!tFilter) tFilter = isAdmin() ? "given" : "mine";
   const todo = TASKS.filter(t => (t.assignee === ME.username && (t.status === "new" || t.status === "doing")) || (isAdmin() && t.by === ME.username && t.status === "review")).length;
-  const badge = document.getElementById("taskBadge");
-  badge.hidden = !todo; badge.textContent = todo;
+  const badge = document.getElementById("taskBadge"), dot = document.getElementById("taskDot");
+  badge.hidden = dot.hidden = !todo; badge.textContent = dot.textContent = todo;
+  if (todo !== lastAppBadge && navigator.setAppBadge) {         // number on the installed app's icon
+    lastAppBadge = todo;
+    (todo ? navigator.setAppBadge(todo) : navigator.clearAppBadge()).catch(() => {});
+  }
   if (tView.hidden) return;
 
   const filters = [["mine", "งานของฉัน"], ...(isAdmin() ? [["given", "ที่ฉันสั่ง"]] : []), ["all", "ทั้งหมด"]];
@@ -728,11 +908,115 @@ document.getElementById("pwForm").onsubmit = async e => {
 };
 
 // =====================================================================
+//  Phone app + push notifications (service worker: /sw.js)
+// =====================================================================
+const ntDlg = document.getElementById("ntDlg");
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let swReg = null, PUSH_ON = false, installEvt = null;
+const b64ToBytes = s => { const raw = atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, c => c.charCodeAt(0)); };
+const bytesToB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const pushKey = async () => (await (await fetch("/api/push/key")).json()).key;
+
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if (ntDlg.open) renderNotify(); });
+async function initPush() {
+  if (!("serviceWorker" in navigator)) return;
+  try { swReg = await navigator.serviceWorker.register("/sw.js"); } catch { return; }
+  navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "open") openFromUrl(e.data.url); });
+  if (!pushSupported || Notification.permission !== "granted") return;
+  try {
+    const sub = await swReg.pushManager.getSubscription();
+    if (!sub) return;
+    const key = await pushKey(), cur = sub.options && sub.options.applicationServerKey ? bytesToB64(sub.options.applicationServerKey) : key;
+    if (key && cur !== key) { await sub.unsubscribe(); await subscribe(); }     // server got new keys
+    else await post("/api/push/subscribe", sub.toJSON());                        // re-register (whoever is logged in now owns this device)
+    PUSH_ON = true; renderHeader();
+  } catch {}
+}
+async function subscribe() {
+  const key = await pushKey();
+  if (!key) throw new Error("เซิร์ฟเวอร์ยังไม่พร้อมส่งแจ้งเตือน");
+  if (!swReg) swReg = await navigator.serviceWorker.ready;
+  const sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+  await post("/api/push/subscribe", sub.toJSON());
+  PUSH_ON = true;
+}
+async function unsubscribe() {
+  const sub = swReg && await swReg.pushManager.getSubscription().catch(() => null);
+  if (sub) { await post("/api/push/unsubscribe", { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+  PUSH_ON = false;
+}
+async function logout() {
+  await unsubscribe().catch(() => {});       // stop this device getting the next person's... or our notifications after logging out
+  location.href = "/logout";
+}
+
+function openNotify() { document.getElementById("ntErr").textContent = ""; renderNotify(); ntDlg.showModal(); }
+function renderNotify() {
+  const st = document.getElementById("ntState");
+  let html, canOn = false;
+  if (isIOS && !standalone) html = `📱 iPhone / iPad ต้องติดตั้งเป็นแอปก่อนถึงจะรับแจ้งเตือนได้<br>
+    1. เปิดเว็บนี้ด้วย <b>Safari</b><br>2. กดปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น)<br>3. เลือก <b>เพิ่มไปยังหน้าจอโฮม</b><br>
+    4. เปิดแอป <b>Office</b> จากหน้าจอโฮม แล้ว login อีกครั้ง<br>5. กด 🔔 อีกที แล้วกด "เปิดแจ้งเตือน"<br><small>ต้องเป็น iOS 16.4 ขึ้นไป</small>`;
+  else if (!pushSupported) html = "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน ลองใช้ Chrome, Edge หรือ Safari รุ่นใหม่";
+  else if (Notification.permission === "denied") html = "เครื่องนี้<b>บล็อก</b>การแจ้งเตือนของเว็บนี้ไว้ ให้เปิดในการตั้งค่า (คอม: กดรูปแม่กุญแจข้างช่องที่อยู่เว็บ → การแจ้งเตือน → อนุญาต · มือถือ: ตั้งค่า → การแจ้งเตือน → Office) แล้วกลับมากดใหม่";
+  else if (PUSH_ON) html = `✅ เครื่องนี้รับแจ้งเตือนอยู่${ME && ME.devices > 1 ? ` · เปิดไว้ทั้งหมด ${ME.devices} เครื่อง` : ""}`;
+  else { html = "เครื่องนี้ยังไม่ได้เปิดแจ้งเตือน"; canOn = true; }
+  st.innerHTML = html; st.className = "ntstate" + (PUSH_ON ? " ok" : "");
+  document.getElementById("ntOn").hidden = !canOn;
+  document.getElementById("ntOff").hidden = document.getElementById("ntTest").hidden = !PUSH_ON;
+  document.getElementById("installBtn").hidden = !installEvt || standalone;
+  const hint = document.getElementById("ntInstallHint");
+  hint.hidden = standalone || isIOS || !!installEvt || !phone.matches;
+  hint.textContent = "อยากได้เป็นไอคอนแอปบนมือถือ: กดเมนู ⋮ ของ Chrome → เพิ่มลงในหน้าจอหลัก / ติดตั้งแอป";
+  const f = document.getElementById("ntForm");
+  if (ME) for (const k of ["mention", "task", "chat"]) f[k].checked = !!ME.notify[k];
+}
+document.getElementById("ntOn").onclick = async () => {
+  const err = document.getElementById("ntErr"); err.textContent = "";
+  try {
+    if (await Notification.requestPermission() !== "granted") throw new Error("ยังไม่ได้กดอนุญาตการแจ้งเตือน");
+    await subscribe();
+  } catch (e) { err.textContent = "เปิดไม่สำเร็จ: " + e.message; }
+  renderHeader(); renderNotify();
+};
+document.getElementById("ntOff").onclick = async () => { await unsubscribe(); renderHeader(); renderNotify(); };
+document.getElementById("ntTest").onclick = async () => {
+  const err = document.getElementById("ntErr");
+  try { const r = await post("/api/push/test"); err.style.color = "#a8f0c8"; err.textContent = `ส่งแล้ว (${r.devices} เครื่อง) รอสักครู่…`; }
+  catch (e) { err.style.color = ""; err.textContent = e.message; }
+};
+document.getElementById("installBtn").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; renderNotify(); };
+document.getElementById("ntForm").addEventListener("change", async e => {
+  if (!["mention", "task", "chat"].includes(e.target.name)) return;
+  try { ME.notify = await post("/api/me/notify", { [e.target.name]: e.target.checked }); }
+  catch (x) { document.getElementById("ntErr").textContent = x.message; }
+});
+
+// links from notifications: /?tab=chat  or  /?tab=tasks&task=12
+function openFromUrl(url) {
+  const q = new URL(url, location.href).searchParams, tab = q.get("tab"), task = Number(q.get("task"));
+  if (tab === "chat" || tab === "tasks" || tab === "room") setTab(tab);
+  if (task && TASKS.some(t => t.id === task)) {
+    const t = TASKS.find(x => x.id === task);
+    if (!(tFilter === "all" || (tFilter === "mine" && t.assignee === ME.username) || (tFilter === "given" && t.by === ME.username))) tFilter = "all";
+    if (t.status === "done") tShowDone = true;
+    tOpen = task; document.getElementById("tlist").dataset.html = ""; renderTasks();
+    document.querySelector(`.task[data-id="${task}"]`)?.scrollIntoView({ block: "center" });
+  }
+}
+
+// =====================================================================
 fit();
 window.addEventListener("resize", () => { fit(); render(); renderBubbles(); });
-document.addEventListener("visibilitychange", sync);
+document.addEventListener("visibilitychange", () => { sync(); updateDots(); });
+setTab("chat");
 render();
-sync();
+sync().then(() => {
+  if (location.search) { openFromUrl(location.href); history.replaceState(null, "", "/"); }
+  initPush();
+});
 setInterval(sync, 2000);
 setInterval(render, 150);
 </script>

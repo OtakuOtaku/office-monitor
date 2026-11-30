@@ -2,8 +2,15 @@
   "name": "office-monitor",
   "version": "0.1.0",
   "private": true,
-  "description": "See which office PC is doing what",
+  "description": "Team room app: chat, tasks, statuses, push notifications",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
 }
