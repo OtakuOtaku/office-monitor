@@ -2,6 +2,7 @@
 // No dependencies. Env vars:
 //   AGENT_TOKEN  (required) token agents send as "Authorization: Bearer ..."
 //   DASH_USER / DASH_PASS (optional) basic auth for the dashboard
+//   DASH_USERS   (optional) more logins: "user1:pass1,user2:pass2"
 //   OFFLINE_SEC  (optional, default 30) seconds without a report => offline
 //   PORT         (Railway sets this)
 
@@ -65,12 +66,24 @@ function send(res, code, body, type = "application/json") {
   res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
+// Shared dashboard logins: DASH_USER/DASH_PASS plus any in DASH_USERS ("user1:pass1,user2:pass2")
+const DASH_LOGINS = new Map();
+if (DASH_USER) DASH_LOGINS.set(DASH_USER, DASH_PASS);
+for (const pair of (process.env.DASH_USERS || "").split(",")) {
+  const i = pair.indexOf(":");
+  const u = (i > 0 ? pair.slice(0, i) : "").trim();
+  if (u) DASH_LOGINS.set(u, pair.slice(i + 1).trim());
+}
+
 function dashAuthOk(req) {
-  if (!DASH_USER) return true;
+  if (!DASH_LOGINS.size) return true;
   const h = req.headers.authorization || "";
   if (!h.startsWith("Basic ")) return false;
-  const [u, p] = Buffer.from(h.slice(6), "base64").toString().split(":");
-  return u === DASH_USER && p === DASH_PASS;
+  const s = Buffer.from(h.slice(6), "base64").toString();
+  const i = s.indexOf(":");
+  if (i < 0) return false;
+  const u = s.slice(0, i), p = s.slice(i + 1);
+  return DASH_LOGINS.has(u) && DASH_LOGINS.get(u) === p;
 }
 
 function str(v, max = 200) {
