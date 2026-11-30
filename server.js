@@ -159,8 +159,11 @@ function addChat(msg) {
   return msg;
 }
 
-const STATUS_LABELS = { lunch: "🍚 ไปทานข้าว", toilet: "🚻 เข้าห้องน้ำ", meeting: "📞 ประชุม", out: "🚗 ออกไปข้างนอก", wfh: "🏠 WFH" };
+const STATUS_LABELS = { lunch: "🍚 ไปทานข้าว", toilet: "🚻 เข้าห้องน้ำ", meeting: "📞 ประชุม", out: "🚗 ออกไปข้างนอก", wfh: "🏠 WFH",
+                        vacation: "🏖️ ลาพักร้อน", sick: "🏥 ลาป่วย" };
 const STATUS_TTL = 12 * 3600 * 1000;           // forgotten statuses clear themselves
+const LEAVE_TTL = 14 * 24 * 3600 * 1000;       // leave lasts days: kept up to 2 weeks
+const ttlOf = (s) => (s.status === "vacation" || s.status === "sick" ? LEAVE_TTL : STATUS_TTL);
 const statuses = new Map(arr(loadData("statuses.json", [])).filter((s) => s.user).map((s) => [s.user, s]));
 const saveStatuses = () => saveData("statuses.json", () => [...statuses.values()]);
 
@@ -331,7 +334,7 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET" && p === "/api/sync") {
     const now = Date.now();
     presence.set(me.username, { lastSeen: now, visible: url.searchParams.get("visible") !== "0" });
-    for (const [k, s] of statuses) if (now - s.since > STATUS_TTL) { statuses.delete(k); saveStatuses(); }
+    for (const [k, s] of statuses) if (now - s.since > ttlOf(s)) { statuses.delete(k); saveStatuses(); }
     const since = Number(url.searchParams.get("since")) || 0;
     return send(res, 200, {
       me: { ...publicUser(me), notify: notifyOf(me), devices: pushSubs.filter((s) => s.user === me.username).length },

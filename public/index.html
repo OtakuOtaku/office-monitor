@@ -31,7 +31,7 @@
   .layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; padding:16px 20px 20px; max-width:1560px; margin:0 auto; }
 
   /* ---------- room ---------- */
-  .room { position:relative; width:100%; aspect-ratio:960/610; border-radius:14px; overflow:hidden;
+  .room { position:relative; width:100%; aspect-ratio:960/720; border-radius:14px; overflow:hidden;
           background:radial-gradient(ellipse at 50% 40%, #3a2633 0%, #22161f 70%); border:1px solid var(--line); }
   .room canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .room .ov { position:absolute; inset:0; pointer-events:none; }
@@ -171,6 +171,13 @@
     .account { margin-left:0; width:100%; }
   }
 
+  /* ---------- computers: fill the window height, the room as big as fits ---------- */
+  @media (min-width:1001px) {
+    .layout { max-width:none; height:calc(100vh - 54px); height:calc(100dvh - 54px); min-height:520px; grid-template-rows:minmax(0,1fr);
+              grid-template-columns:minmax(0, max(560px, calc((100dvh - 92px) * 960 / 720))) 360px; justify-content:center; }
+    .roomwrap { min-height:0; display:flex; align-items:center; }
+  }
+
   /* ---------- phones: app layout with a bottom tab bar ---------- */
   @media (max-width:760px) {
     body { display:flex; flex-direction:column; height:100vh; height:100dvh; overflow:hidden; }
@@ -183,7 +190,7 @@
     .layout { flex:1; min-height:0; display:block; padding:8px; width:100%; }
     body[data-m="room"] .side, body[data-m="chat"] .roomwrap, body[data-m="tasks"] .roomwrap { display:none; }
     .roomwrap { height:100%; overflow:auto; border-radius:14px; -webkit-overflow-scrolling:touch; }
-    .room { min-width:max(680px, calc((100dvh - 190px) * 960 / 610)); }   /* fill the screen height, swipe sideways */
+    .room { min-width:max(680px, calc((100dvh - 128px) * 960 / 720)); }   /* fill the screen height, swipe sideways */
     .side { height:100%; min-height:0; }
     .panel h2 { display:none; }
     .bnav { display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
@@ -282,8 +289,8 @@
 // =====================================================================
 let ME = null, USERS = [], BYNAME = {}, SEATUSER = {}, STATUSES = {}, TASKS = [], TODAY = "";
 let clockSkew = 0, lastId = 0, firstLoad = true, tick = 0;
-const STATUS_LABELS = { lunch:"🍚 ไปทานข้าว", toilet:"🚻 เข้าห้องน้ำ", meeting:"📞 ประชุม", out:"🚗 ออกไปข้างนอก", wfh:"🏠 WFH" };
-const STATUS_ICON = { lunch:"🍚", toilet:"🚻", meeting:"📞", out:"🚗", wfh:"🏠" };
+const STATUS_LABELS = { lunch:"🍚 ไปทานข้าว", toilet:"🚻 เข้าห้องน้ำ", meeting:"📞 ประชุม", out:"🚗 ออกไปข้างนอก", wfh:"🏠 WFH", vacation:"🏖️ ลาพักร้อน", sick:"🏥 ลาป่วย" };
+const STATUS_ICON = { lunch:"🍚", toilet:"🚻", meeting:"📞", out:"🚗", wfh:"🏠", vacation:"🏖️", sick:"🏥" };
 const TASK_STATUS = { new:"🆕 ใหม่", doing:"🔨 กำลังทำ", review:"📤 รอตรวจ", done:"✅ ปิดแล้ว" };
 const TASK_POINTS = { normal:10, urgent:20 };
 const SAY_MS = 10000;
@@ -293,14 +300,14 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt
 const who = name => BYNAME[name] || { username:name, name:name || "?", cat:"cream", seat:"" };
 const icon = u => catIcon(lookKeyOf(u));
 const fmtTime = t => new Date(t).toLocaleTimeString("th-TH", { hour:"2-digit", minute:"2-digit" });
-const awayFor = s => { const m = Math.max(0, Math.round((Date.now() - clockSkew - s.since) / 60000)); return m < 1 ? "เพิ่งไป" : m < 60 ? `${m} นาที` : `${Math.floor(m / 60)} ชม. ${m % 60} นาที`; };
+const awayFor = s => { const m = Math.max(0, Math.round((Date.now() - clockSkew - s.since) / 60000)); return m < 1 ? "เพิ่งไป" : m < 60 ? `${m} นาที` : m < 1440 ? `${Math.floor(m / 60)} ชม. ${m % 60} นาที` : `${Math.floor(m / 1440)} วัน`; };
 const thaiDateShort = d => { try { return new Date(d + "T00:00:00+07:00").toLocaleDateString("th-TH", { day:"numeric", month:"short", timeZone:"Asia/Bangkok" }); } catch { return d; } };
 
 // =====================================================================
 //  Isometric room. World units: x goes right-down, y goes left-down,
 //  z is height in screen pixels. Logical canvas is 960x610.
 // =====================================================================
-const LW = 960, LH = 610;
+const LW = 960, LH = 720;
 const W = 17, D = 11, WALL = 150;
 const OX = 384, OY = 150, TW = 32, TH = 16;
 const iso = (x, y, z = 0) => [OX + (x - y) * TW, OY + (x + y) * TH - z];
@@ -315,7 +322,7 @@ const DRAW_ORDER = ["5", "6", "7", "8", "9", "10", "2", "4", "1", "3"];   // bac
 const HEADS = {};      // seat -> { hx, hy } screen position of the cat head (logical px)
 let PLACE_HEADS = [];  // cats away from their desk (meeting, lunch, toilet, home, mall): [{ username, name, hx, hy, s }]
 // floating islands outside the office: screen offset (logical px) added to iso() of their own small floor
-const HOME_OFF = [-262, 352], MALL_OFF = [446, -44];
+const HOME_OFF = [-262, 352], MALL_OFF = [446, -44], BEACH_OFF = [334, 434], SICK_OFF = [488, 328];
 
 const cv = document.getElementById("cv");
 const g = cv.getContext("2d");
@@ -403,10 +410,10 @@ function drawClock(cx, cy) {
 // ---------- places people go when they set a status ----------
 const at = st => USERS.filter(u => (STATUSES[u.username] || {}).status === st).sort((a, b) => a.name.localeCompare(b.name));
 // cat at world (x, y, z) of a room (off = island offset); awake if they have the app open
-function placeCat(u, x, y, z, s = 1.3, off = [0, 0]) {
+function placeCat(u, x, y, z, s = 1.3, off = [0, 0], mood = null) {
   const [sx, sy] = iso(x, y, z), hx = sx + off[0], hy = sy + off[1];
   PLACE_HEADS.push({ username: u.username, name: u.name, hx, hy, s });
-  withPen(g, hx * K, hy * K, s * K, () => drawCat(lookOf(u), 0, 0, u.online && u.visible ? "work" : "sleep"));
+  withPen(g, hx * K, hy * K, s * K, () => drawCat(lookOf(u), 0, 0, mood || (u.online && u.visible ? "work" : "sleep")));
 }
 
 // meeting room: people who pressed 📞 ประชุม; 6 chairs
@@ -563,6 +570,56 @@ function homeIsland() {
     });
   });
 }
+// 🏖️ vacation: a beach with a palm tree, an umbrella and the sea
+function beachIsland() {
+  island(BEACH_OFF, 2.8, 2.6, "#f6e3b4", () => {
+    floorQuad(2.05, 0, 0.75, 2.6, "#7fd0e8");                            // sea along the right edge
+    floorQuad(1.9, 0, 0.18, 2.6, "#c8ecf4");                             // foam
+    g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 1.2;
+    for (const y of [0.5, 1.3, 2.1]) { g.beginPath(); g.moveTo(...iso(2.3, y)); g.lineTo(...iso(2.5, y + 0.25)); g.lineTo(...iso(2.7, y)); g.stroke(); }
+    for (let i = 0; i < 6; i++) cube(1.62 + i * 0.03, 0.12 - i * 0.02, 0.13, 0.13, 11, i * 11, "#a8774f");   // palm trunk, leaning
+    const [px, py] = iso(1.84, 0.01, 72);
+    g.fillStyle = "#58b06a";
+    for (const a of [-2.6, -1.9, -0.9, -0.2, 0.5]) { g.beginPath(); g.ellipse(px + Math.cos(a) * 13, py + Math.sin(a) * 6 + 4, 16, 4.5, a, 0, Math.PI * 2); g.fill(); }
+    blob(1.82, 0.07, 66, 3.2, "#7a4b2a"); blob(1.9, 0.02, 64, 3.2, "#8b5a33"); blob(1.76, -0.01, 63, 3.2, "#7a4b2a");     // coconuts
+    cube(0.57, 0.57, 0.06, 0.06, 44, 0, "#ffffff");                      // umbrella pole + canopy
+    const T = Math.PI * 2;
+    for (let k = 0; k < 8; k++) {
+      const a0 = k / 8 * T, a1 = (k + 1) / 8 * T, R = 0.62;
+      poly([iso(0.6, 0.6, 54), iso(0.6 + Math.cos(a0) * R, 0.6 + Math.sin(a0) * R, 42), iso(0.6 + Math.cos(a1) * R, 0.6 + Math.sin(a1) * R, 42)], k % 2 ? "#ffffff" : "#e0474c", "rgba(120,30,40,.25)");
+    }
+    const lie = at("vacation");
+    [[0.3, 2.1], [1.0, 1.4], [1.7, 0.75], [1.5, 2.25]].forEach(([cx, cy], i) => {
+      const u = lie[i]; if (!u) return;
+      floorQuad(cx - 0.3, cy - 0.15, 0.6, 0.55, ["#ef8fae", "#7fb2ff", "#ffd36b", "#7fd190"][i]);   // towel
+      placeCat(u, cx, cy, 12, 1.05, BEACH_OFF);
+    });
+    cube(2.25, 2.0, 0.3, 0.2, 2, 0, "#ffd36b");                           // little float in the sea
+  });
+}
+// 🏥 sick leave: a bedroom; cats sleep under a blanket
+function sickIsland() {
+  island(SICK_OFF, 2.6, 2.6, "#ecd9bf", () => {
+    cube(0, -0.08, 2.6, 0.08, 46, 0, "#dfeaf3");                          // two low back walls
+    cube(-0.08, 0, 0.08, 2.6, 46, 0, "#e9f1f7");
+    poly([iso(1.85, 0, 18), iso(2.4, 0, 18), iso(2.4, 0, 38), iso(1.85, 0, 38)], "#a9d8f5", "#ffffff", 1.5);   // window
+    const ill = at("sick");
+    [0.25, 1.35].forEach((bx, i) => {
+      const u = ill[i], by = 0.2;
+      cube(bx, by, 0.95, 1.75, 8, 0, "#b5895f");                         // bed frame
+      cube(bx, by, 0.95, 0.12, 24, 0, "#9c6f47");                         // headboard
+      cube(bx + 0.04, by + 0.12, 0.87, 1.58, 5, 8, "#ffffff");            // mattress
+      cube(bx + 0.18, by + 0.16, 0.6, 0.32, 4, 13, "#f7f1f4");            // pillow
+      if (u) placeCat(u, bx + 0.48, by + 0.42, 22, 1.0, SICK_OFF, "sleep");
+      cube(bx + 0.04, by + 0.72, 0.87, 0.98, u ? 7 : 3, 13, i ? "#a9c7ef" : "#f3b6c8");   // blanket
+    });
+    cube(1.05, 0.15, 0.25, 0.3, 14, 0, "#d9b48c");                        // bedside table
+    cube(1.1, 0.2, 0.08, 0.08, 7, 14, "#ffffff"); cube(1.1, 0.2, 0.08, 0.08, 2, 21, "#e0474c");   // pills
+    if (ill.length) cube(1.2, 0.25, 0.06, 0.06, 9, 14, "#7fd0e8");        // glass of water
+    ill.slice(2, 4).forEach((u, i) => placeCat(u, 0.7 + i * 1.1, 2.3, 18, 0.95, SICK_OFF, "sleep"));   // more sick people: on the floor mat
+  });
+}
+
 // 🚗 out: a shopping mall
 function mallIsland() {
   island(MALL_OFF, 3.6, 3.2, "#d9dde6", () => {
@@ -603,6 +660,8 @@ function render() {
   canteen();
   toilet();
   homeIsland();
+  beachIsland();
+  sickIsland();
   tick++;
 }
 
@@ -622,6 +681,8 @@ function layoutLabels() {
   add(`<div class="zone" style="${pct(...iso(15.4, 11.0, -6))}">🚻 ห้องน้ำ</div>`);
   add(`<div class="zone" style="${offPct(HOME_OFF, 1.4, 1.1, 96)}">🏠 บ้าน <small>WFH</small></div>`);
   add(`<div class="zone" style="${offPct(MALL_OFF, 1.8, 1.0, 104)}">🛍️ ห้าง <small>ออกไปข้างนอก</small></div>`);
+  add(`<div class="zone" style="${offPct(BEACH_OFF, 2.4, 2.6, -18)}">🏖️ ลาพักร้อน</div>`);
+  add(`<div class="zone" style="${offPct(SICK_OFF, 2.6, 2.6, -18)}">🏥 ลาป่วย</div>`);
   for (const [id, s] of Object.entries(SEATS)) {
     if (Number(id) > 4 && !SEATUSER[id]) continue;
     add(`<div class="num" style="${pct(...iso(s.x + 0.9, s.y + 1.1, 12))}">${id}</div>`);
