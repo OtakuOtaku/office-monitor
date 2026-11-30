@@ -1274,7 +1274,7 @@ function renderShop() {
   grid.innerHTML = list.length ? list.map(i => {
     const has = owned.includes(i.key), on = wear[i.slot] === i.key;
     return `<button type="button" class="card ${shopSel === i.key ? "sel" : ""}" data-k="${i.key}">
-      <img src="${catIcon(lookKeyOf(ME), { [i.slot]: i.key })}" alt="">
+      <img src="${itemIcon(lookKeyOf(ME), i.key)}" alt="">
       <span class="nm">${esc(i.name)}</span>
       <span class="pr ${has ? "own" : ""}">${on ? "✅ ใส่อยู่" : has ? "✔ มีแล้ว" : "⭐ " + i.price}</span></button>`;
   }).join("") : `<div class="none">${shopView === "mine" ? "ยังไม่มีของ ไปเลือกที่ร้านค้าได้เลย" : "ยังไม่มีของในหมวดนี้"}</div>`;
@@ -1284,7 +1284,7 @@ function renderShop() {
   const tryOn = { ...wear, ...(sel ? { [sel.slot]: sel.key } : {}) };
   const cv2 = document.getElementById("shopCat"), c2 = cv2.getContext("2d");
   c2.clearRect(0, 0, 150, 150);
-  withPen(c2, 75, 98, 3, () => drawCat(lookOf(ME), 0, 0, "work", tryOn));
+  withPen(c2, 75, 94, 2.6, () => drawCat(lookOf(ME), 0, 0, "work", tryOn));
   document.getElementById("shopWearing").innerHTML = Object.entries(SLOT_NAMES).map(([slot, nm]) => {
     const it = SHOP.find(i => i.key === tryOn[slot]);
     return `<div>${nm}: <b>${it ? esc(it.name) : "—"}</b>${it && sel && sel.slot === slot && wear[slot] !== sel.key ? " (ลองใส่)" : ""}</div>`;

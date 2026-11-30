@@ -95,70 +95,147 @@ function drawCat(c, cx, cy, mood, wear) {
   if (c.blush) { P(cx - 11, cy + 4, 3, 1, c.blush); P(cx + 9, cy + 4, 3, 1, c.blush); }
   if (c.whisk) for (const s of [-1, 1]) { const x = s < 0 ? cx - 19 : cx + 14; P(x, cy + 4, 6, 1, c.whisk); P(x, cy + 6, 6, 1, c.whisk); }
   if (c.collar) { P(cx - 8, cy + 10, 17, 2, c.collar); ell(cx, cy + 12, 2, 2, "#f9c9d8"); P(cx, cy + 12, 1, 1, c.collar); }
-  if (wear) for (const slot of ["neck", "face", "head"]) { const a = ITEM_ART[wear[slot]]; if (a && a.slot === slot) a.draw(cx, cy); }
+  if (wear) for (const slot of ["neck", "face", "head"]) { const a = ITEM_ART[wear[slot]]; if (a && a.slot === slot) drawItem(a, cx, cy); }
 }
 
-// accessories bought with stars (server.js ITEMS lists the same keys and slots). Drawn in cat pixels; head centre is (cx, cy)
+// accessories bought with stars (server.js ITEMS lists the same keys and slots).
+// Drawn on a half-cat-pixel grid ("sp": 2 sp = 1 cat pixel) for more detail, with a dark outline so they read on any fur.
+// Head centre is (0, 0); eyes are at (±12, 2) sp, the top of the head at -22, ear tips at (±20, -36), chin at 22.
+const ITEM_OUTLINE = "#2b1c25";
+function itemPen(cx, cy, dx, dy, force) {
+  const q = (x, y, w, h, c) => P(cx + (x + dx) / 2, cy + (y + dy) / 2, w / 2, h / 2, force || c);
+  q.ell = (x, y, rx, ry, c, top = false) => {
+    for (let j = -ry; j <= (top ? 0 : ry); j++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.5)) ** 2))); q(x - hw, y + j, hw * 2 + 1, 1, c); }
+  };
+  q.ring = (x, y, r, t, c) => {
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = Math.hypot(i, j); if (d <= r + 0.35 && d > r - t + 0.35) q(x + i, y + j, 1, 1, c); }
+  };
+  q.tri = (x, tipY, baseY, hw, c) => { for (let y = tipY; y <= baseY; y++) { const w = Math.round((y - tipY) / (baseY - tipY) * hw); q(x - w, y, w * 2 + 1, 1, c); } };
+  q.spr = (x, y, rows, pal, k = 1) => rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = pal[r[i]]; if (c) q(x + i * k, y + j * k, k, k, c); } });
+  return q;
+}
+// outline pass (silhouette shifted 1 sp in 4 directions, in the outline colour), then the item itself
+function drawItem(art, cx, cy) {
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) art.body(itemPen(cx, cy, dx, dy, ITEM_OUTLINE), true);
+  art.body(itemPen(cx, cy, 0, 0, null), false);
+}
+const HEART = ["..XXX.XXX..", ".XWWXXXXXX.", "XXWXXXXXXXX", "XXXXXXXXXXX", "XXXXXXXXXXX", ".XXXXXXXXX.", "..XXXXXXX..", "...XXXXX...", "....XXX....", ".....X....."];
 const ITEM_ART = {
-  glasses: { slot: "face", draw(cx, cy) {
-    const k = "#2a2024";
-    for (const s of [-1, 1]) { const ex = cx + s * 6, ey = cy + 1; P(ex - 3, ey - 4, 7, 1, k); P(ex - 3, ey + 4, 7, 1, k); P(ex - 4, ey - 3, 1, 7, k); P(ex + 4, ey - 3, 1, 7, k); }
-    P(cx - 2, cy, 4, 1, k); P(cx - 13, cy - 1, 3, 1, k); P(cx + 11, cy - 1, 3, 1, k);
-  } },
-  sunglasses: { slot: "face", draw(cx, cy) {
-    for (const s of [-1, 1]) { const ex = cx + s * 6, ey = cy + 1; P(ex - 4, ey - 3, 9, 6, "#1d1d26"); P(ex - 3, ey - 2, 3, 1, "#6b7a99"); P(ex - 3, ey + 3, 7, 1, "#1d1d26"); }
-    P(cx - 2, cy - 1, 4, 1, "#1d1d26"); P(cx - 14, cy - 1, 4, 1, "#1d1d26"); P(cx + 11, cy - 1, 4, 1, "#1d1d26");
-  } },
-  heart_glasses: { slot: "face", draw(cx, cy) {
-    const c = "#ef4f86";
+  glasses: { slot: "face", body(q, o) {                       // round gold frames, tinted lenses
+    const gold = "#f0b94a", dark = "#c48a22";
     for (const s of [-1, 1]) {
-      const ex = cx + s * 6, ey = cy + 1;
-      P(ex - 4, ey - 3, 3, 1, c); P(ex + 1, ey - 3, 3, 1, c); P(ex - 5, ey - 2, 10, 2, c); P(ex - 4, ey, 8, 1, c);
-      P(ex - 3, ey + 1, 6, 1, c); P(ex - 2, ey + 2, 4, 1, c); P(ex - 1, ey + 3, 2, 1, c); P(ex - 3, ey - 2, 1, 1, "#ffd1e0");
+      if (!o) { q.ell(12 * s, 2, 7, 7, "rgba(200,232,255,.38)"); q(12 * s - 5, -3, 2, 3, "rgba(255,255,255,.95)"); q(12 * s - 3, -4, 2, 1, "rgba(255,255,255,.95)"); }
+      q.ring(12 * s, 2, 9, 2, gold);
     }
-    P(cx - 1, cy - 1, 2, 1, c);
+    q(-4, -1, 8, 2, gold); if (!o) q(-4, 0, 8, 1, dark);
+    q(-29, -2, 8, 2, gold); q(21, -2, 8, 2, gold);
   } },
-  party_hat: { slot: "head", draw(cx, cy) {
-    for (let y = cy - 29; y <= cy - 10; y++) { const hw = Math.round((y - (cy - 30)) / 20 * 7); P(cx - hw, y, hw * 2 + 1, 1, Math.floor((y - cy) / 4) % 2 ? "#7fb2ff" : "#ffd36b"); }
-    P(cx - 8, cy - 10, 17, 1, "#ffffff"); ell(cx, cy - 31, 2, 2, "#ef6f9a");
+  sunglasses: { slot: "face", body(q, o) {                    // cool shades with a gold rim and a glint
+    for (const s of [-1, 1]) {
+      q.ell(12 * s, 2, 10, 8, "#f0b94a");
+      q.ell(12 * s, 2, 9, 7, "#1f2233");
+      if (!o) { q.ell(12 * s, 5, 8, 3, "#33395a"); q(12 * s - 6, -3, 4, 1, "#c9d6ff"); q(12 * s - 6, -2, 1, 2, "#c9d6ff"); q(12 * s - 4, -1, 1, 1, "#c9d6ff"); }
+    }
+    q(-3, -3, 6, 2, "#f0b94a"); q(-30, -2, 9, 2, "#f0b94a"); q(21, -2, 9, 2, "#f0b94a");
   } },
-  beanie: { slot: "head", draw(cx, cy) {
-    ell(cx, cy - 9, 12, 5, "#e0697f"); P(cx - 12, cy - 7, 25, 3, "#c24c63");
-    for (let x = cx - 11; x <= cx + 11; x += 3) P(x, cy - 7, 1, 3, "#e0697f");
-    ell(cx, cy - 15, 2, 2, "#ffffff");
+  heart_glasses: { slot: "face", body(q, o) {                 // two pink hearts
+    for (const s of [-1, 1]) q.spr(12 * s - 11, -8, HEART, { X: "#ff4f8b", W: o ? "#ff4f8b" : "#ffd1e0" }, 2);
+    q(-2, -2, 4, 2, "#ff4f8b"); q(-30, -3, 8, 2, "#ff4f8b"); q(22, -3, 8, 2, "#ff4f8b");
   } },
-  cap: { slot: "head", draw(cx, cy) {
-    ell(cx - 1, cy - 10, 10, 4, "#4a7fd6"); P(cx + 5, cy - 8, 11, 2, "#2f5fae"); P(cx - 2, cy - 15, 2, 1, "#2f5fae"); P(cx - 6, cy - 11, 3, 2, "#ffffff");
+  party_hat: { slot: "head", body(q, o) {                     // striped cone, white trim, pompom
+    const cols = ["#ff7eb0", "#ffd84d", "#7ec8ff"], dark = ["#e0558f", "#e8b923", "#4fa6e8"];
+    for (let y = -58; y <= -20; y++) {
+      const w = Math.round((y + 58) / 38 * 14), band = Math.floor((y + 58) / 7) % 3;
+      q(-w, y, w * 2 + 1, 1, cols[band]);
+      if (!o && w > 2) q(Math.round(w * 0.35), y, w - Math.round(w * 0.35) + 1, 1, dark[band]);   // shaded right side
+    }
+    if (!o) for (const [x, y] of [[-4, -46], [3, -36], [-7, -30], [6, -26]]) q(x, y, 2, 2, "#ffffff");   // confetti dots
+    q(-15, -21, 31, 3, "#ffffff"); if (!o) q(-15, -19, 31, 1, "#e6dce4");
+    q.ell(0, -60, 4, 4, "#ffffff"); if (!o) q(-2, -62, 2, 2, "#ffe0ef");
   } },
-  bunny_ears: { slot: "head", draw(cx, cy) {
-    for (const s of [-1, 1]) { const x = cx + s * 5; ell(x, cy - 24, 4, 10, "#d9c9d0"); ell(x, cy - 24, 3, 9, "#ffffff"); ell(x, cy - 23, 1, 6, "#f5a3bb"); }
-    P(cx - 9, cy - 14, 19, 2, "#f5a3bb");
+  beanie: { slot: "head", body(q, o) {                        // knitted hat with a pompom; ear tips peek out
+    q.ell(0, -14, 25, 14, "#e85d7a", true);
+    if (!o) { q.ell(-6, -20, 8, 4, "#ff8fa8", true); for (let x = -18; x <= 18; x += 6) q(x, -26 + Math.abs(x) / 3, 1, 10 - Math.abs(x) / 3, "#cf4868"); }
+    q(-26, -15, 53, 8, "#c43d5c");
+    if (!o) for (let x = -24; x <= 24; x += 4) q(x, -15, 2, 8, "#d9566f");
+    q.ell(0, -30, 6, 6, "#fff4f7"); if (!o) { q.ell(1, -29, 4, 4, "#f3dfe5"); q(-3, -34, 2, 2, "#ffffff"); }
   } },
-  crown: { slot: "head", draw(cx, cy) {
-    const g1 = "#f5c542", g2 = "#d19a1c";
-    P(cx - 8, cy - 15, 17, 4, g1); P(cx - 8, cy - 12, 17, 1, g2);
-    P(cx - 8, cy - 19, 3, 4, g1); P(cx - 1, cy - 20, 3, 5, g1); P(cx + 6, cy - 19, 3, 4, g1);
-    P(cx, cy - 14, 1, 1, "#e0474c"); P(cx - 5, cy - 14, 1, 1, "#4a7fd6"); P(cx + 5, cy - 14, 1, 1, "#4a7fd6");
+  cap: { slot: "head", body(q, o) {                           // blue baseball cap, brim to the right
+    q.ell(-2, -14, 22, 13, "#4d8de0", true);
+    if (!o) { q.ell(-8, -19, 8, 5, "#77aaf0", true); q(-2, -27, 1, 13, "#3a72c4"); q(-13, -24, 1, 9, "#3a72c4"); q(9, -24, 1, 9, "#3a72c4"); }
+    q(10, -16, 22, 4, "#2c5aa8"); if (!o) q(12, -16, 18, 1, "#4d7fd0");
+    q(-24, -15, 36, 3, "#2c5aa8");
+    q.ell(-2, -28, 2, 1, "#2c5aa8");
+    if (!o) q.spr(-9, -23, [".W.W.", "W.W.W", ".WWW.", ".WWW."], { W: "#ffffff" }, 1);   // paw logo
   } },
-  bow: { slot: "head", draw(cx, cy) {
-    const bx = cx + 9, by = cy - 12, c = "#ef6f9a";
-    P(bx - 5, by - 3, 2, 7, c); P(bx - 3, by - 2, 2, 5, c); P(bx + 4, by - 3, 2, 7, c); P(bx + 2, by - 2, 2, 5, c); P(bx - 1, by - 1, 3, 3, "#c8456f");
+  bunny_ears: { slot: "head", body(q, o) {                    // white bunny ears on a pink band, one ear flops
+    q.ell(-10, -46, 7, 20, "#ffffff");
+    q.spr(4, -60, ["...XXXX", "..XXXXXX", ".XXXXXXXX", "XXXXXXXXX", "XXXXXXXX.", "XXXXXXX..", "XXXXXX...", ".XXXXX..."], { X: "#ffffff" }, 2);
+    q(6, -46, 12, 22, "#ffffff");
+    if (!o) {
+      q.ell(-10, -44, 3, 15, "#ffb3c9"); q(10, -44, 4, 18, "#ffb3c9"); q.spr(8, -56, ["..XXX", ".XXXX", "XXXX.", "XXX.."], { X: "#ffb3c9" }, 2);
+      q(-15, -60, 2, 6, "#f1e6ea"); q(16, -40, 2, 14, "#f1e6ea");
+    }
+    q(-22, -26, 45, 5, "#ff8fb3"); if (!o) q(-22, -26, 45, 1, "#ffc0d6");
   } },
-  flower: { slot: "head", draw(cx, cy) {
-    const fx = cx - 9, fy = cy - 12, c = "#f7a1c4";
-    P(fx - 1, fy - 3, 3, 2, c); P(fx - 1, fy + 2, 3, 2, c); P(fx - 3, fy - 1, 2, 3, c); P(fx + 2, fy - 1, 2, 3, c); P(fx - 1, fy - 1, 3, 3, "#ffd36b");
+  crown: { slot: "head", body(q, o) {                         // gold crown with jewels
+    const g = "#ffcf3f", d = "#d99a17", l = "#fff1a8";
+    q.tri(-14, -46, -30, 5, g); q.tri(0, -50, -30, 6, g); q.tri(14, -46, -30, 5, g);
+    q(-18, -31, 37, 10, g);
+    q.ell(-14, -47, 2, 2, l); q.ell(0, -51, 2, 2, l); q.ell(14, -47, 2, 2, l);
+    if (!o) {
+      q(-18, -23, 37, 2, d); q(-16, -30, 33, 1, l);
+      q.ell(0, -26, 3, 3, "#e8344e"); q(-1, -28, 1, 1, "#ffb3bd");
+      q.ell(-11, -26, 2, 2, "#3aa0ff"); q.ell(11, -26, 2, 2, "#3aa0ff");
+      q(-2, -42, 1, 6, l); q(-15, -39, 1, 5, l); q(13, -39, 1, 5, l);
+    }
   } },
-  scarf: { slot: "neck", draw(cx, cy) {
-    P(cx - 11, cy + 9, 23, 3, "#e0474c"); P(cx - 11, cy + 10, 23, 1, "#ff8a8a"); P(cx + 5, cy + 11, 4, 6, "#e0474c"); P(cx + 5, cy + 16, 1, 1, "#ff8a8a"); P(cx + 7, cy + 16, 1, 1, "#ff8a8a");
+  bow: { slot: "head", body(q, o) {                           // big pink bow by the right ear
+    const p = "#ff6fa5", d = "#e04482";
+    q.spr(6, -34, ["XX.........XX", "XXXX.....XXXX", "XXXXXX.XXXXXX", "XXXXXXXXXXXXX", "XXXXXX.XXXXXX", "XXXX.....XXXX", "XX.........XX"], { X: p }, 2);
+    q(16, -24, 5, 12, p); q(23, -24, 5, 12, p);
+    if (!o) { q(8, -32, 4, 2, "#ffc2da"); q(28, -32, 4, 2, "#ffc2da"); q(10, -28, 6, 2, d); q(24, -28, 6, 2, d); }
+    q.ell(19, -28, 3, 3, d); if (!o) q(18, -30, 1, 1, "#ff9cc4");
   } },
-  bowtie: { slot: "neck", draw(cx, cy) {
-    const bx = cx, by = cy + 12, c = "#d8344a";
-    P(bx - 5, by - 2, 2, 5, c); P(bx - 3, by - 1, 2, 3, c); P(bx + 4, by - 2, 2, 5, c); P(bx + 2, by - 1, 2, 3, c); P(bx - 1, by - 1, 3, 3, "#9e1f30");
+  flower: { slot: "head", body(q, o) {                        // pink flower by the left ear
+    const c = "#ffb3d1", x = -18, y = -26;
+    for (const [px, py] of [[0, -6], [6, -2], [4, 5], [-4, 5], [-6, -2]]) q.ell(x + px, y + py, 4, 4, c);
+    q.ell(x + 8, y + 9, 5, 2, "#6dbf7f");
+    if (!o) { for (const [px, py] of [[0, -7], [7, -3], [-7, -3]]) q(x + px - 1, y + py - 1, 2, 2, "#ffe0ee"); q.ell(x, y, 3, 3, "#ffd84d"); q(x - 1, y - 1, 1, 1, "#fff3b0"); }
+    else q.ell(x, y, 3, 3, c);
   } },
-  bell: { slot: "neck", draw(cx, cy) {
-    P(cx - 8, cy + 10, 17, 2, "#4a7fd6"); ell(cx, cy + 13, 2, 2, "#ffd36b"); P(cx, cy + 14, 1, 1, "#a37a10"); P(cx - 1, cy + 12, 1, 1, "#fff3c4");
+  scarf: { slot: "neck", body(q, o) {                         // red knitted scarf with white stripes and a tail
+    q.ell(0, 21, 25, 5, "#e8344e");
+    q(8, 22, 9, 18, "#e8344e");
+    if (!o) {
+      for (let x = -22; x <= 22; x += 8) q(x, 17, 3, 9, "#ffffff");
+      q(8, 30, 9, 3, "#ffffff"); q(8, 23, 9, 1, "#b8213a");
+      for (let x = 8; x <= 16; x += 2) q(x, 40, 1, 3, "#e8344e");
+    } else q(8, 40, 9, 3, "#e8344e");
+  } },
+  bowtie: { slot: "neck", body(q, o) {                        // red bow tie under the chin
+    q.spr(-13, 20, ["XX.........XX", "XXXX.....XXXX", "XXXXXKKKXXXXX", "XXXXXKKKXXXXX", "XXXXXKKKXXXXX", "XXXX.....XXXX", "XX.........XX"],
+      { X: "#e8344e", K: o ? "#e8344e" : "#a3192e" }, 2);
+    if (!o) { q(-11, 22, 4, 2, "#ff8f9f"); q(15, 22, 4, 2, "#ff8f9f"); }
+  } },
+  bell: { slot: "neck", body(q, o) {                          // blue collar with a gold bell
+    q(-18, 19, 37, 4, "#4d8de0"); if (!o) q(-18, 19, 37, 1, "#8fbaf0");
+    q.ell(0, 28, 6, 6, "#ffd84d");
+    if (!o) { q(-4, 30, 9, 1, "#a67c10"); q(-1, 31, 3, 3, "#a67c10"); q(-3, 24, 2, 2, "#fff6c8"); q(-1, 21, 3, 2, "#a67c10"); }
   } },
 };
+
+// a close-up of one item on the cat (shop cards, admin): zoomed on the head, the face or the neck
+const ITEM_VIEW = { head: { s: 2.3, cy: 82 }, face: { s: 3.3, cy: 46 }, neck: { s: 3.0, cy: 18 } };
+function itemIcon(lookKey, key) {
+  const art = ITEM_ART[key], v = ITEM_VIEW[art ? art.slot : "head"];
+  if (!LOOKS[lookKey]) lookKey = "cream";
+  const id = "item:" + lookKey + ":" + key;
+  if (CAT_ICONS[id]) return CAT_ICONS[id];
+  const c = document.createElement("canvas"); c.width = c.height = 96;
+  withPen(c.getContext("2d"), 48, v.cy, v.s, () => drawCat(LOOKS[lookKey], 0, 0, "work", art ? { [art.slot]: key } : null));
+  return CAT_ICONS[id] = c.toDataURL();
+}
 
 // paws hooked over the monitor's top edge (the edge slopes down to the right)
 function drawPaws(c, topY, typing, tick) {

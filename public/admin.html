@@ -129,7 +129,7 @@ const SLOT_NAMES = { head:"ศีรษะ", face:"ใบหน้า", neck:"�
 function renderShopItems(list) {
   const el = document.getElementById("shopItems");
   el.innerHTML = list.map(i => `<div class="item ${i.on ? "" : "off"}" data-k="${i.key}">
-      <img src="${catIcon("cream", { [i.slot]: i.key })}" alt="" title="${SLOT_NAMES[i.slot]}">
+      <img src="${itemIcon("cream", i.key)}" alt="" title="${SLOT_NAMES[i.slot]}">
       <input name="name" value="${esc(i.name)}" maxlength="30">
       <input name="price" type="number" min="0" value="${i.price}" title="ราคา (ดาว)">
       <label><input type="checkbox" name="on" ${i.on ? "checked" : ""}> วางขายในร้าน · ${SLOT_NAMES[i.slot]}</label>
