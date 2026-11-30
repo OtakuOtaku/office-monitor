@@ -12,6 +12,11 @@
   header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
   h1 { font-size:18px; margin:0; }
   .sum { color:var(--dim); }
+  .account { margin-left:auto; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--dim); }
+  .account[hidden] { display:none; }
+  .account b { color:var(--txt); }
+  .account button { background:transparent; color:#f3b6c8; border:1px solid #f3b6c855; border-radius:8px; padding:4px 12px; font:inherit; cursor:pointer; }
+  .account button:hover { background:#f3b6c81a; }
   .demo { background:#7a3fd1; color:#fff; font-size:11px; padding:2px 8px; border-radius:10px; }
 
   .layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px; padding:16px 20px 0; max-width:1560px; margin:0 auto; }
@@ -104,6 +109,7 @@
   <h1>🐾 Office Monitor</h1>
   <span class="sum" id="sum">กำลังโหลด…</span>
   <span class="demo" id="demoTag" hidden>DEMO</span>
+  <span id="account" class="account" hidden></span>
 </header>
 
 <div class="layout">
@@ -786,7 +792,18 @@ fit();
 window.addEventListener("resize", () => { fit(); render(); renderBubbles(); });
 render();
 refresh();
+function logout() {
+  localStorage.removeItem("om-me");      // chat name; the PC's shortcut key (om-dev) stays
+  location.href = "/logout";
+}
+
 whoami().then(() => {
+  if (myLogin) {
+    const acc = document.getElementById("account");
+    acc.innerHTML = `👤 <b>${esc(myLogin)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : ""} <button id="logoutBtn">ออกจากระบบ</button>`;
+    acc.hidden = false;
+    document.getElementById("logoutBtn").onclick = logout;
+  }
   // logged-in people join the chat straight away under their login name
   if (!me && myLogin) { me = { name: myLogin }; localStorage.setItem("om-me", JSON.stringify(me)); }
   renderCompose(); pollChat();

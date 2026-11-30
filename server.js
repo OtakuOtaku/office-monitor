@@ -193,6 +193,25 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname === "/healthz") return send(res, 200, { ok: true });
 
+  // Logout for Basic Auth: answering 401 to the browser's saved login makes it forget it.
+  // If a login box pops up here, pressing Cancel shows this page.
+  if (url.pathname === "/logout") {
+    const sentLogin = !!loginOf(req) && dashAuthOk(req);
+    const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ออกจากระบบแล้ว</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#1c1420;color:#f1e9ee;font:15px system-ui,'Noto Sans Thai',sans-serif">
+<div style="text-align:center;background:#271d2b;border:1px solid #3d2f43;border-radius:14px;padding:28px 36px">
+<div style="font-size:40px">🐾</div><h2 style="margin:8px 0">ออกจากระบบแล้ว</h2>
+<p style="color:#a596a6;margin:0 0 18px">ถ้ามีหน้าต่างถามรหัสขึ้นมา ให้กด <b>ยกเลิก / Cancel</b></p>
+<a href="/" style="background:#e8879f;color:#2a1520;padding:9px 18px;border-radius:10px;text-decoration:none;font-weight:700">เข้าสู่ระบบอีกครั้ง</a>
+</div></body>`;
+    if (sentLogin) {
+      res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Office Monitor"', "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(page);
+    }
+    return send(res, 200, page, "text/html; charset=utf-8");
+  }
+
   // everything below is the dashboard
   if (!dashAuthOk(req)) {
     res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Office Monitor"' });
