@@ -99,7 +99,12 @@
   .bar { height:6px; background:var(--card2); border-radius:3px; overflow:hidden; margin:3px 0 8px; }
   .bar > i { display:block; height:100%; }
   .row { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); }
-  ul { margin:6px 0 0; padding-left:16px; font-size:12px; color:var(--dim); }
+  ul { margin:2px 0 0; padding-left:16px; font-size:12px; color:var(--dim); }
+  .apphead { font-size:11px; color:var(--dim); margin:8px 0 4px; }
+  .apps { display:flex; flex-wrap:wrap; gap:4px; }
+  .app { background:var(--card2); border-radius:6px; padding:2px 8px; font-size:12px; color:var(--txt); }
+  .app.on { background:#3b2a45; box-shadow:inset 0 0 0 1px #e8879f66; }
+  .app b { color:#f3b6c8; font-weight:600; }
   .empty { color:var(--dim); padding:8px 20px 0; max-width:1560px; margin:0 auto; }
   code { background:var(--card2); padding:1px 5px; border-radius:4px; }
 </style>
@@ -239,11 +244,17 @@ function doingText(m) {
   if (!m || m.missing) return "ยังไม่ได้ติดตั้ง";
   if (!m.online) return "ดับ / ไม่ได้ส่งข้อมูล";
   if (m.activeWindow && m.activeWindow.app) return `${m.activeWindow.app} — ${m.activeWindow.title}`;
+  const apps = m.apps || [];
+  const hot = [...apps].sort((a, b) => (b.cpu || 0) - (a.cpu || 0))[0];
+  if (hot && hot.cpu >= 1) return `${appLabel(hot)} (${hot.cpu}%)`;
   const p = (m.topProcs || [])[0];
   if (p && p.cpu >= 5) return `${p.name} (${p.cpu}%)`;
   if (!m.user) return "ไม่มีคนล็อกอิน";
+  if (apps.length) return `เปิด ${apps.slice(0, 3).map(appLabel).join(", ")}`;
   return "ว่าง 💤";
 }
+// readable app name from the agent's file description ("Visual Studio Code", "Google Chrome", ...)
+const appLabel = a => (a.desc || a.name || "").replace(/^Microsoft (?=(Excel|Word|PowerPoint|Outlook|Teams|Edge)\b)/, "");
 const isBusy = m => m && m.online && (m.cpu >= 10 || ((m.topProcs||[])[0]?.cpu || 0) >= 5);
 
 // =====================================================================
@@ -661,7 +672,9 @@ function card(m) {
     <div class="bar"><i style="width:${m.cpu ?? 0}%;background:${color(m.cpu)}"></i></div>
     <div class="row"><span>RAM</span><span>${m.ramUsedGB ?? 0} / ${m.ramTotalGB ?? 0} GB</span></div>
     <div class="bar"><i style="width:${ramPct}%;background:${color(ramPct)}"></i></div>
-    ${m.online && m.topProcs?.length ? `<ul>${m.topProcs.map(p => `<li>${esc(p.name)} — ${p.cpu}%</li>`).join("")}</ul>` : ""}
+    ${m.online && m.apps?.length ? `<div class="apphead">แอปที่เปิดอยู่</div><div class="apps">${m.apps.map(a =>
+        `<span class="app${a.cpu >= 1 ? " on" : ""}" title="${esc(a.name)} · ${a.memMB ?? 0} MB">${esc(appLabel(a))}${a.cpu >= 1 ? ` <b>${a.cpu}%</b>` : ""}</span>`).join("")}</div>` : ""}
+    ${m.online && m.topProcs?.length ? `<div class="apphead">ใช้ CPU มากสุด</div><ul>${m.topProcs.slice(0, 3).map(p => `<li>${esc(p.name)} — ${p.cpu}%</li>`).join("")}</ul>` : ""}
   </div>`;
 }
 function renderCards() {

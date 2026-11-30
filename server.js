@@ -160,6 +160,9 @@ function sanitize(s) {
     topProcs: Array.isArray(s.topProcs)
       ? s.topProcs.slice(0, 5).map((p) => ({ name: str(p && p.name, 80), cpu: num(p && p.cpu) }))
       : [],
+    apps: Array.isArray(s.apps)
+      ? s.apps.slice(0, 10).map((a) => ({ name: str(a && a.name, 60), desc: str(a && a.desc, 80), memMB: num(a && a.memMB), cpu: num(a && a.cpu) }))
+      : [],
     activeWindow:
       s.activeWindow && typeof s.activeWindow === "object"
         ? { app: str(s.activeWindow.app, 80), title: str(s.activeWindow.title, 200) }

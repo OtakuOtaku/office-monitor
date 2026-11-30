@@ -51,13 +51,41 @@ function Get-Status {
     $ramUsed  = [math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB, 1)
     $uptimeH  = [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalHours, 1)
 
-    $top = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process |
-        Where-Object { $_.Name -ne "_Total" -and $_.Name -ne "Idle" -and $_.PercentProcessorTime -gt 0 } |
-        Sort-Object PercentProcessorTime -Descending |
-        Select-Object -First 3 |
+    # CPU per program: instances like "Code", "Code#1", "Code#2" are added up into "Code"
+    $cpuByName = @{}
+    Get-CimInstance Win32_PerfFormattedData_PerfProc_Process |
+        Where-Object { $_.Name -ne "_Total" -and $_.Name -ne "Idle" } |
         ForEach-Object {
-            @{ name = ($_.Name -replace '#\d+$', ''); cpu = [math]::Round($_.PercentProcessorTime / $cores, 1) }
+            $n = $_.Name -replace '#\d+$', ''
+            $cpuByName[$n] = [double]$cpuByName[$n] + $_.PercentProcessorTime / $cores
         }
+    $top = $cpuByName.GetEnumerator() |
+        Where-Object { $_.Value -gt 0 } |
+        Sort-Object Value -Descending |
+        Select-Object -First 5 |
+        ForEach-Object { @{ name = $_.Key; cpu = [math]::Round($_.Value, 1) } }
+
+    # Apps open in the user's session (skips Windows' own programs and background helpers)
+    $skip = @("msedgewebview2", "conhost", "MicrosoftEdgeUpdate", "GoogleUpdate", "OneDrive.Sync.Service", "CrossDeviceResume")
+    $apps = Get-Process |
+        Where-Object { $_.SessionId -gt 0 -and $_.Path -and
+                       -not $_.Path.StartsWith($env:windir, [StringComparison]::OrdinalIgnoreCase) -and
+                       $skip -notcontains $_.Name } |
+        Group-Object Name |
+        ForEach-Object {
+            $p = $_.Group[0]
+            $desc = $p.Description
+            if (-not $desc) { $desc = $p.Product }
+            if (-not $desc) { $desc = $_.Name }
+            @{
+                name  = $_.Name
+                desc  = $desc
+                memMB = [math]::Round((($_.Group | Measure-Object WorkingSet64 -Sum).Sum) / 1MB)
+                cpu   = [math]::Round([double]$cpuByName[$_.Name], 1)
+            }
+        } |
+        Sort-Object @{ Expression = { $_.cpu }; Descending = $true }, @{ Expression = { $_.memMB }; Descending = $true } |
+        Select-Object -First 8
 
     $user = (Get-CimInstance Win32_ComputerSystem).UserName
 
@@ -70,6 +98,7 @@ function Get-Status {
         ramTotalGB= $ramTotal
         uptimeH   = $uptimeH
         topProcs  = @($top)
+        apps      = @($apps)
     }
     if ($ShareActiveWindow) { $status.activeWindow = Get-ActiveWindow }
     return $status
