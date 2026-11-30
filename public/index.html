@@ -59,7 +59,7 @@
 
 <div class="roomwrap">
   <div class="room" id="room">
-    <canvas id="cv" width="320" height="180"></canvas>
+    <canvas id="cv" width="640" height="360"></canvas>
     <div class="lbl" style="left:22%;top:88%">ยังไม่ได้ติดตั้ง</div>
   </div>
 </div>
@@ -69,13 +69,20 @@
 
 <script>
 // ---------- seats: pixel positions in the 320x180 room ----------
-// face: "front" = sits behind the desk facing us (head above monitor)
-//       "back"  = sits in front of the desk, back to us
+// each seat has a cat (see CATS) peeking over its monitor
 const SEATS = {
-  "2": { x: 190, y: 70, face: "front" },
-  "4": { x: 215, y: 70, face: "front" },
-  "1": { x: 243, y: 70, face: "front" },
-  "3": { x: 284, y: 70, face: "back"  },
+  "2": { x: 190, y: 70 },
+  "4": { x: 215, y: 70 },
+  "1": { x: 243, y: 70 },
+  "3": { x: 284, y: 70 },
+};
+
+// one cat per seat number
+const CATS = {
+  "1": { fur:"#fbf6f7", line:"#cdb6be", ear:"#f5a3bb", eye:"#8a5566", blush:"#f7b3c6", fluffy:true, lashes:true, collar:"#ef8fae" }, // white fluffy, pink collar
+  "2": { fur:"#3d4047", line:"#16171b", ear:"#f0953a", eye:"#5cbf52", blaze:"#ffffff", fluffy:true, whisk:"#e9e9e9" },             // black & white, green eyes
+  "3": { fur:"#f7a84c", line:"#b85c1c", ear:"#f4a99e", eye:"#161616", muzzle:"#fff3e0", stripes:"#e0741c", blush:"#f58b6f", happy:true }, // orange tabby
+  "4": { fur:"#8f9299", line:"#4b4e55", ear:"#c49a9a", eye:"#a9cde8", muzzle:"#dcd8d3", stripes:"#6a6d74", grumpy:true, whisk:"#d4d4d4" }, // grumpy grey
 };
 
 const DEMO = new URLSearchParams(location.search).has("demo");
@@ -214,17 +221,98 @@ function monitor(x, y, w, state, seed) {
   R(x + (w >> 1) - 1, y + 10, 2, 2, "#222"); R(x + (w >> 1) - 4, y + 12, 8, 1, "#222");
 }
 
-function headFront(x, y, bob) {      // yellow round head with sunglasses
-  y += bob;
-  R(x - 4, y, 8, 1, "#f2b400"); R(x - 5, y + 1, 10, 7, "#ffcc22"); R(x - 4, y + 8, 8, 1, "#f2b400");
-  R(x - 5, y + 3, 4, 2, "#111"); R(x + 1, y + 3, 4, 2, "#111"); R(x - 1, y + 3, 2, 1, "#111");
-  R(x - 4, y + 3, 1, 1, "#666"); R(x + 2, y + 3, 1, 1, "#666");
-  R(x - 2, y + 6, 4, 1, "#7a3b00");
+// ---------- cats: drawn at full canvas resolution (2x the room grid) ----------
+const P = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+function ell(cx, cy, rx, ry, c) {
+  for (let dy = -ry; dy <= ry; dy++) {
+    const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)));
+    P(cx - hw, cy + dy, hw * 2 + 1, 1, c);
+  }
 }
-function personBack(x, y, bob) {     // seen from behind: hair + grey shirt, in chair
-  y += bob;
-  R(x - 6, y + 9, 12, 10, "#9aa3ad"); R(x - 7, y + 11, 2, 6, "#9aa3ad"); R(x + 5, y + 11, 2, 6, "#9aa3ad");
-  R(x - 4, y + 1, 8, 8, "#2a1f1a"); R(x - 3, y, 6, 1, "#2a1f1a");
+function ear(tipX, tipY, l, r, baseY, c) {
+  for (let y = tipY; y <= baseY; y++) {
+    const t = (y - tipY) / (baseY - tipY);
+    const p = tipX + (l - tipX) * t, q = tipX + (r - tipX) * t;
+    const a = Math.min(p, q), b = Math.max(p, q);
+    P(a, y, Math.max(1, Math.round(b - a) + 1), 1, c);
+  }
+}
+const hiRes = fn => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); fn(); g.restore(); };
+
+// mood: "work" | "hot" | "sleep"
+function drawCat(id, cx, cy, mood) {
+  const c = CATS[id];
+  const ink = "#2a2024";
+  // ears
+  for (const s of [-1, 1]) {
+    ear(cx + s * 10, cy - 18, cx + s * 14, cx + s * 2, cy - 4, c.line);
+    ear(cx + s * 10, cy - 17, cx + s * 13, cx + s * 3, cy - 4, c.fur);
+    ear(cx + s * 10, cy - 13, cx + s * 11, cx + s * 6, cy - 6, c.ear);
+  }
+  // head
+  ell(cx, cy, 14, 11, c.line);
+  ell(cx, cy, 13, 10, c.fur);
+  if (c.fluffy) {
+    for (const s of [-1, 1]) {
+      const x = s < 0 ? cx - 16 : cx + 14;
+      P(x, cy + 1, 3, 2, c.line); P(x + (s < 0 ? 1 : 0), cy + 1, 2, 1, c.fur);
+      P(x + (s < 0 ? 1 : -1), cy + 4, 3, 2, c.line); P(x + (s < 0 ? 2 : -1), cy + 4, 2, 1, c.fur);
+    }
+    P(cx - 2, cy - 12, 2, 2, c.line); P(cx + 1, cy - 13, 2, 3, c.line);
+    P(cx - 1, cy - 11, 2, 2, c.fur); P(cx + 1, cy - 12, 2, 3, c.fur);
+  }
+  if (c.stripes) {
+    P(cx - 5, cy - 9, 2, 3, c.stripes); P(cx - 1, cy - 10, 2, 4, c.stripes); P(cx + 4, cy - 9, 2, 3, c.stripes);
+    for (const s of [-1, 1]) { const x = s < 0 ? cx - 13 : cx + 11; P(x, cy, 3, 1, c.stripes); P(x, cy + 3, 3, 1, c.stripes); }
+  }
+  if (c.blaze) { P(cx - 1, cy - 10, 3, 7, c.blaze); P(cx - 3, cy - 3, 7, 3, c.blaze); ell(cx, cy + 5, 7, 4, c.blaze); }
+  if (c.muzzle) ell(cx, cy + 5, 6, 3, c.muzzle);
+
+  // eyes
+  for (const s of [-1, 1]) {
+    const ex = cx + s * 6, ey = cy + 1;
+    if (mood === "sleep") {
+      P(ex - 3, ey, 1, 1, ink); P(ex - 2, ey + 1, 5, 1, ink); P(ex + 3, ey, 1, 1, ink);
+    } else if (mood === "hot") {                       // >  <
+      for (let i = 0; i < 3; i++) { P(ex + s * (2 - i) - 1, ey - 2 + i, 2, 1, ink); P(ex + s * (2 - i) - 1, ey + 2 - i, 2, 1, ink); }
+    } else {
+      ell(ex, ey, 3, 4, c.eye);
+      ell(ex, ey + 1, 2, 2, "#111");
+      P(ex - 2, ey - 3, 2, 2, "#fff"); P(ex + 1, ey + 2, 1, 1, "#fff");
+      if (c.lashes) { const ox = s < 0 ? ex - 5 : ex + 4; P(ox, ey - 2, 2, 1, ink); P(ox + (s < 0 ? -1 : 1), ey - 3, 1, 1, ink); }
+      if (c.grumpy) P(ex - 3, ey - 4, 7, 3, c.fur);     // heavy eyelids
+    }
+    if (c.grumpy) {                                     // angry brows, low at the middle
+      for (let i = 0; i < 3; i++) P(ex + s * (2 - i * 2) - 1, ey - 5 + i, 2, 1, ink);
+    }
+  }
+  // nose + mouth
+  P(cx - 1, cy + 4, 3, 1, "#ef8399"); P(cx, cy + 5, 1, 1, "#ef8399");
+  const m = "#5b3b3f";
+  if (c.happy && mood !== "sleep") {
+    P(cx - 3, cy + 6, 7, 3, "#7a1e2a"); P(cx - 2, cy + 8, 5, 1, "#f27b8f");
+  } else if (c.grumpy) {
+    P(cx - 3, cy + 8, 1, 1, m); P(cx - 2, cy + 7, 5, 1, m); P(cx + 3, cy + 8, 1, 1, m);
+  } else {
+    P(cx - 3, cy + 6, 1, 1, m); P(cx - 2, cy + 7, 2, 1, m); P(cx, cy + 6, 1, 1, m); P(cx + 1, cy + 7, 2, 1, m); P(cx + 3, cy + 6, 1, 1, m);
+  }
+  if (c.blush) { P(cx - 11, cy + 4, 3, 1, c.blush); P(cx + 9, cy + 4, 3, 1, c.blush); }
+  if (c.whisk) for (const s of [-1, 1]) {
+    const x = s < 0 ? cx - 19 : cx + 14;
+    P(x, cy + 4, 6, 1, c.whisk); P(x, cy + 6, 6, 1, c.whisk);
+  }
+  if (c.collar) { P(cx - 8, cy + 10, 17, 2, c.collar); ell(cx, cy + 12, 2, 2, "#f9c9d8"); P(cx, cy + 12, 1, 1, c.collar); }
+  if (mood === "hot") { P(cx + 15, cy - 7, 2, 1, "#7cc4ff"); P(cx + 14, cy - 6, 4, 3, "#7cc4ff"); P(cx + 15, cy - 5, 1, 1, "#fff"); }
+}
+
+function drawPaws(id, cx, topY, typing) {
+  const c = CATS[id];
+  for (const s of [-1, 1]) {
+    const up = typing && ((tick >> 1) + (s > 0 ? 1 : 0)) % 2 ? 1 : 0;
+    const px = cx + s * 10, py = topY - 2 - up;
+    P(px - 3, py, 7, 4, c.line); P(px - 2, py + 1, 5, 2, c.fur);
+    P(px - 1, py + 3, 1, 1, c.line); P(px + 1, py + 3, 1, 1, c.line);
+  }
 }
 
 function led(x, y, on) { R(x, y, 2, 2, on ? "#3ecf8e" : "#ef5b5b"); }
@@ -237,21 +325,24 @@ function drawSeat(id, m) {
   const typing = online && m.user && isBusy(m);
   const bob = typing ? ((tick + seed) % 4 < 2 ? 0 : 1) : 0;
 
-  if (s.face === "front") {
-    // chair top + person behind the desk, monitor in front
-    R(s.x - 6, s.y - 2, 12, 8, "#1d1f24");
-    if (online && m.user) headFront(s.x, s.y - 8, bob);
-    monitor(s.x - 9, s.y + 3, 18, state, seed);
-    led(s.x + 8, s.y + 14, online);
-  } else {
-    monitor(s.x - 10, s.y + 3, 20, state, seed);
-    led(s.x + 9, s.y + 14, online);
-    if (online && m.user) personBack(s.x, s.y + 12, bob); else chairBack(s.x, s.y + 16);
-  }
+  // cat sits behind the desk peeking over its monitor; empty chair when nobody is logged in
+  const monTop = s.y + 6;
+  const hasCat = online && m.user;
+  const mood = !hasCat ? null : m.cpu >= 85 ? "hot" : isBusy(m) ? "work" : "sleep";
+  if (hasCat) hiRes(() => drawCat(id, s.x * 2, monTop * 2 - 13 + bob, mood));
+  else R(s.x - 6, s.y + 1, 12, 8, "#1d1f24");
+  monitor(s.x - 9, monTop, 18, state, seed);
+  if (hasCat && mood !== "sleep") hiRes(() => drawPaws(id, s.x * 2, monTop * 2, typing));
+  led(s.x + 8, monTop + 11, online);
   // little effects
-  if (online && m.user && !isBusy(m)) {                 // zzz
-    const zy = s.y - 12 - ((tick >> 1) % 6);
-    R(s.x + 7, zy, 3, 1, "#5b6b8a"); R(s.x + 8, zy + 1, 1, 1, "#5b6b8a"); R(s.x + 7, zy + 2, 3, 1, "#5b6b8a");
+  if (hasCat && mood === "sleep") {                     // zzz
+    const zy = (s.y - 8 - ((tick >> 1) % 6)) * 2, zx = (s.x + 9) * 2, zc = "#4a5a7a";
+    hiRes(() => {
+      for (const [x, y, n] of [[zx, zy, 6], [zx + 7, zy - 6, 4]]) {   // a big z and a small z
+        P(x, y, n, 1, zc); P(x, y + n - 1, n, 1, zc);
+        for (let i = 1; i < n - 1; i++) P(x + n - 1 - i, y + i, 1, 1, zc);
+      }
+    });
   }
   if (online && m.cpu >= 85 && tick % 6 < 3) R(s.x - 1, s.y - 16, 2, 4, "#ef5b5b"), R(s.x - 1, s.y - 11, 2, 1, "#ef5b5b");
   if (id === String(selected && seatOf(selected))) {    // selection marker
@@ -290,6 +381,7 @@ let assignments = {};
 const seatOf = host => Object.keys(assignments).find(k => assignments[k] && assignments[k].hostname === host);
 
 function render() {
+  g.setTransform(2, 0, 0, 2, 0, 0);   // room is drawn on a 320x180 grid, cats at full 640x360
   drawRoom();
   drawFurniture();
   for (const id of Object.keys(SEATS)) drawSeat(id, assignments[id]);
@@ -311,7 +403,7 @@ function renderBubbles() {
     const off = !m || !m.online;
     b.className = "bubble" + (off ? " off" : "") + (m && m.online && m.cpu >= 85 ? " hot" : "") + (m && m.hostname === selected ? " sel" : "");
     // stagger bubbles so neighbours don't overlap
-    const lift = { "2": 14, "4": 30, "1": 46, "3": 14 }[id] || 14;
+    const lift = { "2": 16, "4": 32, "1": 48, "3": 16 }[id] || 16;
     b.style.left = (s.x / 320 * 100) + "%";
     b.style.top  = ((s.y - lift) / 180 * 100) + "%";
     b.innerHTML = `<b>${id}</b>${m ? esc(m.hostname) + " · " : ""}${esc(doingText(m))}`;
