@@ -160,7 +160,7 @@ function addChat(msg) {
 }
 
 const STATUS_LABELS = { lunch: "🍚 ไปทานข้าว", toilet: "🚻 เข้าห้องน้ำ", meeting: "📞 ประชุม", out: "🚗 ออกไปข้างนอก", wfh: "🏠 WFH",
-                        vacation: "🏖️ ลาพักร้อน", sick: "🏥 ลาป่วย", dept: "🏢 ไปแผนก" };
+                        vacation: "🏖️ ลาพักร้อน", sick: "🏥 ลาป่วย", server: "🖥️ ห้อง Server", dept: "🏢 ไปแผนก" };
 // rooms in the department building (status "dept" + place). Admins edit the list in หลังบ้าน; saved in depts.json.
 // prop = what is drawn in the room (index.html deptProp)
 const DEPT_PROPS = ["desk", "calc", "sofa", "printer", "phone", "boxes", "safe", "cabinet", "board", "plant"];

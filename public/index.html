@@ -293,8 +293,8 @@
 // =====================================================================
 let ME = null, USERS = [], BYNAME = {}, SEATUSER = {}, STATUSES = {}, TASKS = [], TODAY = "";
 let clockSkew = 0, lastId = 0, firstLoad = true, tick = 0;
-const STATUS_LABELS = { lunch:"🍚 ไปทานข้าว", toilet:"🚻 เข้าห้องน้ำ", meeting:"📞 ประชุม", out:"🚗 ออกไปข้างนอก", wfh:"🏠 WFH", vacation:"🏖️ ลาพักร้อน", sick:"🏥 ลาป่วย" };
-const STATUS_ICON = { lunch:"🍚", toilet:"🚻", meeting:"📞", out:"🚗", wfh:"🏠", vacation:"🏖️", sick:"🏥", dept:"🏢" };
+const STATUS_LABELS = { lunch:"🍚 ไปทานข้าว", toilet:"🚻 เข้าห้องน้ำ", meeting:"📞 ประชุม", out:"🚗 ออกไปข้างนอก", wfh:"🏠 WFH", vacation:"🏖️ ลาพักร้อน", sick:"🏥 ลาป่วย", server:"🖥️ ห้อง Server" };
+const STATUS_ICON = { lunch:"🍚", toilet:"🚻", meeting:"📞", out:"🚗", wfh:"🏠", vacation:"🏖️", sick:"🏥", server:"🖥️", dept:"🏢" };
 // department building rooms: [{ key, name, icon, color, prop }] from the server (admins edit them in หลังบ้าน); 4 rooms per row
 let DEPT_LIST = [], DEPTS = {}, deptSig = "";
 const statusLabel = st => st.status === "dept" && DEPTS[st.place] ? `${DEPTS[st.place].icon} ไปห้อง${DEPTS[st.place].name}` : STATUS_LABELS[st.status] || "ไม่อยู่";
@@ -332,7 +332,7 @@ const HEADS = {};      // seat -> { hx, hy } screen position of the cat head (lo
 let PLACE_HEADS = [];  // cats away from their desk (meeting, lunch, toilet, home, mall): [{ username, name, hx, hy, s }]
 // floating islands outside the office: screen offset (logical px) added to iso() of their own small floor
 // layout (user's sketch): sick leave left, home under it, beach bottom middle, department building bottom right (along the office's right side), mall top right
-const DEPT_OFF = [446, 410], HOME_OFF = [-264, 395], MALL_OFF = [446, -44], BEACH_OFF = [-4, 450], SICK_OFF = [-294, 245];
+const SERVER_OFF = [306, -98], DEPT_OFF = [446, 410], HOME_OFF = [-264, 395], MALL_OFF = [446, -44], BEACH_OFF = [-4, 450], SICK_OFF = [-294, 245];
 
 const cv = document.getElementById("cv");
 const g = cv.getContext("2d");
@@ -718,6 +718,29 @@ function sickIsland() {
   });
 }
 
+// 🖥️ server room: a small island next to the mall, racks with blinking lights
+function serverIsland() {
+  island(SERVER_OFF, 2.2, 1.8, "#cfd6e2", () => {
+    g.strokeStyle = "rgba(80,95,120,.25)"; g.lineWidth = 1;                // raised floor tiles
+    for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(...iso(i * 0.55, 0)); g.lineTo(...iso(i * 0.55, 1.8)); g.stroke(); }
+    for (let j = 1; j < 3; j++) { g.beginPath(); g.moveTo(...iso(0, j * 0.6)); g.lineTo(...iso(2.2, j * 0.6)); g.stroke(); }
+    const now = Date.now();
+    [0.15, 0.75, 1.35].forEach((x, r) => {
+      cube(x, 0.12, 0.55, 0.45, 46, 0, "#2f3340");                          // rack
+      for (let k = 0; k < 6; k++) {                                         // blinking lights on the front
+        const on = Math.sin(now / (180 + k * 37 + r * 53) + k * 1.7 + r) > -0.2;
+        const c = on ? ["#3ecf8e", "#7fb2ff", "#3ecf8e", "#ffd36b", "#3ecf8e", "#7fb2ff"][k] : "#1d2029";
+        poly([iso(x + 0.08, 0.575, 38 - k * 6), iso(x + 0.18, 0.575, 38 - k * 6), iso(x + 0.18, 0.575, 36 - k * 6), iso(x + 0.08, 0.575, 36 - k * 6)], c);
+        poly([iso(x + 0.25, 0.575, 38 - k * 6), iso(x + 0.47, 0.575, 38 - k * 6), iso(x + 0.47, 0.575, 37 - k * 6), iso(x + 0.25, 0.575, 37 - k * 6)], "#4a5060");
+      }
+    });
+    cube(1.95, 0.15, 0.2, 0.55, 30, 0, "#e6eef5");                          // air conditioner
+    const it = at("server");
+    [[0.5, 1.25], [1.25, 1.35], [1.9, 1.2]].forEach(([cx, cy], i) => { if (it[i]) placeCat(it[i], cx, cy, 20, 0.95, SERVER_OFF); });
+    if (it.length) { cube(0.95, 1.45, 0.4, 0.25, 2, 0, "#3d3541"); cube(0.95, 1.43, 0.4, 0.03, 10, 2, "#7fb2ff"); }   // laptop on the floor
+  });
+}
+
 // 🚗 out: a shopping mall
 function mallIsland() {
   island(MALL_OFF, 3.6, 3.2, "#d9dde6", () => {
@@ -750,6 +773,7 @@ function render() {
   g.setTransform(K, 0, 0, K, 0, 0);
   PLACE_HEADS = [];
   mallIsland();                                   // behind the back wall
+  serverIsland();
   drawShell();
   floorQuad(7.5, 3.4, 9.2, 3.0, "rgba(232,135,159,.22)", "rgba(232,135,159,.45)");   // team rug
   meetingRoom();
@@ -785,6 +809,7 @@ function layoutLabels() {
   add(`<div class="zone" style="${pct(...iso(15.2, 10.4, 4))}">🚻 ห้องน้ำ</div>`);
   add(`<div class="zone" style="${offPct(HOME_OFF, 3.4, 3.4, -18)}">🏠 บ้าน <small>WFH</small></div>`);
   add(`<div class="zone" style="${offPct(MALL_OFF, 1.8, 1.0, 104)}">🛍️ ห้าง <small>ออกไปข้างนอก</small></div>`);
+  add(`<div class="zone" style="${offPct(SERVER_OFF, 2.2, 1.8, -16)}">🖥️ ห้อง Server</div>`);
   add(`<div class="zone" style="${offPct(BEACH_OFF, 5.0, 3.6, -16)}">🏖️ ลาพักร้อน</div>`);
   add(`<div class="zone" style="${offPct(SICK_OFF, 2.6, 2.6, -18)}">🏥 ลาป่วย</div>`);
   for (const [id, s] of Object.entries(SEATS)) {
