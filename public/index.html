@@ -2,66 +2,71 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Office Monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Office · ทีมแมว</title>
 <style>
   :root { --bg:#1c1420; --card:#271d2b; --card2:#33263a; --line:#3d2f43; --txt:#f1e9ee; --dim:#a596a6;
           --ok:#3ecf8e; --warn:#f5b942; --bad:#ef5b5b; --pink:#e8879f; --k:1; }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui, "Noto Sans Thai", sans-serif; }
-  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  header { padding:12px 20px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
   h1 { font-size:18px; margin:0; }
   .sum { color:var(--dim); }
-  .account { margin-left:auto; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--dim); }
-  .account[hidden] { display:none; }
+  .account { margin-left:auto; display:flex; align-items:center; gap:8px; font-size:13px; color:var(--dim); flex-wrap:wrap; }
+  .account img { width:26px; height:26px; image-rendering:pixelated; }
   .account b { color:var(--txt); }
-  .account button { background:transparent; color:#f3b6c8; border:1px solid #f3b6c855; border-radius:8px; padding:4px 12px; font:inherit; cursor:pointer; }
-  .account button:hover { background:#f3b6c81a; }
-  .demo { background:#7a3fd1; color:#fff; font-size:11px; padding:2px 8px; border-radius:10px; }
+  .account .pts { color:#ffd36b; font-weight:700; }
+  .account a, .account button { background:transparent; color:#f3b6c8; border:1px solid #f3b6c855; border-radius:8px; padding:4px 10px; font:inherit; cursor:pointer; text-decoration:none; }
+  .account a:hover, .account button:hover { background:#f3b6c81a; }
 
-  .layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px; padding:16px 20px 0; max-width:1560px; margin:0 auto; }
-  @media (max-width:1000px) { .layout { grid-template-columns:1fr; } .chatwrap { height:480px; } }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; padding:16px 20px 20px; max-width:1560px; margin:0 auto; }
 
   /* ---------- room ---------- */
   .room { position:relative; width:100%; aspect-ratio:960/610; border-radius:14px; overflow:hidden;
           background:radial-gradient(ellipse at 50% 40%, #3a2633 0%, #22161f 70%); border:1px solid var(--line); }
   .room canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .room .ov { position:absolute; inset:0; pointer-events:none; }
-  .room .ov > * { pointer-events:auto; }
   .bubble { position:absolute; transform:translate(-22%,-100%); background:#fff; color:#2a1a24;
             font-size:max(9px, calc(12px * var(--k))); padding:calc(3px * var(--k)) calc(9px * var(--k));
             border-radius:calc(9px * var(--k)); white-space:nowrap; max-width:calc(190px * var(--k)); overflow:hidden; text-overflow:ellipsis;
-            box-shadow:0 2px 0 #0003; cursor:pointer; border:2px solid #4a3442; font-weight:500; }
+            box-shadow:0 2px 0 #0003; border:2px solid #4a3442; font-weight:500; }
   .bubble b { font-weight:700; margin-right:4px; color:#c2416b; }
   .bubble.off { background:#4a3d4b; color:#d9ccd6; border-color:#2a1f2b; }
   .bubble.off b { color:#f0b6c8; }
-  .bubble.hot { background:#ffe1e1; }
-  .bubble.sel { outline:3px solid #5b8cff; }
   .bubble.say { background:#ffe3ec; border-color:#c2416b; font-weight:600; }
   .bubble.away { background:#fff4d6; border-color:#b8862a; }
   .bubble.away b { color:#a06a10; }
   .num { position:absolute; transform:translate(-50%,-50%); color:#fff; background:#c2416b; font:700 max(8px, calc(11px * var(--k)))/1 monospace;
-         padding:calc(2px * var(--k)) calc(5px * var(--k)); border-radius:calc(5px * var(--k)); pointer-events:none; }
+         padding:calc(2px * var(--k)) calc(5px * var(--k)); border-radius:calc(5px * var(--k)); }
   .zone { position:absolute; transform:translate(-50%,-50%); background:#2d2130; color:#fff; border:1px solid #ffffff30;
-          font-size:max(8px, calc(11px * var(--k))); padding:calc(3px * var(--k)) calc(10px * var(--k)); border-radius:99px; white-space:nowrap; pointer-events:none; }
+          font-size:max(8px, calc(11px * var(--k))); padding:calc(3px * var(--k)) calc(10px * var(--k)); border-radius:99px; white-space:nowrap; }
   .zone small { color:#f3b6c8; margin-left:4px; }
   .wallsign { position:absolute; transform:skewY(-26.565deg); transform-origin:left top; display:flex; align-items:center; justify-content:center;
-              color:#fff; font-weight:800; letter-spacing:.5px; pointer-events:none; text-shadow:0 1px 0 #0003;
+              color:#fff; font-weight:800; letter-spacing:.5px; text-shadow:0 1px 0 #0003;
               width:calc(144px * var(--k)); height:calc(50px * var(--k)); font-size:calc(16px * var(--k)); }
+  .tbadge { position:absolute; transform:translate(-50%,-50%); background:#2d2130; color:#fff; border:2px solid #fff; border-radius:99px;
+            font:700 max(8px, calc(11px * var(--k)))/1 system-ui, sans-serif; padding:calc(2px * var(--k)) calc(6px * var(--k)); }
+  .tbadge.late { background:#d8344a; }
 
-  /* ---------- chat ---------- */
-  .chatwrap { position:relative; min-height:420px; }
-  .chat { position:absolute; inset:0; background:var(--card); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; }
-  .chat h2 { font-size:15px; margin:0; padding:12px 14px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
-  .chat h2 span { font-size:12px; color:var(--dim); font-weight:400; }
+  /* ---------- side panel: chat + tasks ---------- */
+  .side { position:relative; min-height:460px; }
+  .panel { position:absolute; inset:0; background:var(--card); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; }
+  .panel h2 { font-size:15px; margin:0; padding:10px 12px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  .panel h2 > span:last-child { font-size:12px; color:var(--dim); font-weight:400; }
+  .tabs { display:flex; gap:4px; }
+  .tabs button { background:none; border:0; color:var(--dim); font:inherit; font-weight:700; padding:4px 10px; border-radius:8px; cursor:pointer; }
+  .tabs button.on { color:var(--txt); background:var(--card2); }
+  #taskBadge { font-style:normal; background:var(--bad); color:#fff; font-size:11px; padding:0 6px; border-radius:99px; margin-left:2px; }
+  .view { flex:1; display:flex; flex-direction:column; min-height:0; }
   .online { padding:8px 12px; display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--line); font-size:12px; min-height:38px; }
   .chip { background:var(--card2); border-radius:99px; padding:2px 9px 2px 3px; display:flex; align-items:center; gap:5px; }
   .chip i { width:8px; height:8px; border-radius:50%; background:var(--ok); }
-  .chip img, .chip .ph { width:22px; height:22px; image-rendering:pixelated; }
+  .chip img { width:22px; height:22px; image-rendering:pixelated; }
   .msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
-  .msgs .none { color:var(--dim); text-align:center; margin:auto; font-size:13px; }
+  .none { color:var(--dim); text-align:center; margin:auto; font-size:13px; padding:20px; }
   .msg { display:flex; gap:8px; align-items:flex-start; }
-  .av { width:36px; height:36px; flex:none; border-radius:50%; background:var(--card2); image-rendering:pixelated; display:grid; place-items:center; font-size:18px; }
+  .av { width:36px; height:36px; flex:none; border-radius:50%; background:var(--card2); image-rendering:pixelated; }
   .msg .body { min-width:0; max-width:80%; }
   .msg .meta { font-size:11px; color:var(--dim); }
   .msg .meta b { color:var(--txt); font-size:12px; margin-right:4px; }
@@ -69,38 +74,30 @@
   .msg.mine { flex-direction:row-reverse; }
   .msg.mine .meta { text-align:right; }
   .msg.mine .text { background:var(--pink); color:#2a1520; border-radius:12px 4px 12px 12px; }
+  .sysmsg { align-self:center; font-size:12px; color:var(--dim); background:#ffffff0a; padding:3px 12px; border-radius:99px; text-align:center; }
+  .sysmsg b { color:var(--txt); }
   .compose { border-top:1px solid var(--line); padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
   .compose .r { display:flex; gap:8px; align-items:flex-end; }
-  .compose textarea, .compose input[type=text] { flex:1; background:#1d1521; color:var(--txt); border:1px solid var(--line); border-radius:10px;
-                    padding:8px 10px; font:inherit; resize:none; outline:none; }
-  .compose textarea:focus, .compose input[type=text]:focus { border-color:var(--pink); }
-  .compose button { background:var(--pink); color:#2a1520; border:0; border-radius:10px; padding:8px 14px; font:inherit; font-weight:700; cursor:pointer; }
-  .compose button:disabled { opacity:.5; cursor:default; }
-  .whoami { font-size:12px; color:var(--dim); display:flex; align-items:center; gap:6px; }
-  .whoami a { color:#f3b6c8; cursor:pointer; text-decoration:underline; }
-  .pick { display:flex; gap:6px; flex-wrap:wrap; }
-  .pick label { display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 6px; border:2px solid var(--line); border-radius:10px; cursor:pointer; font-size:11px; color:var(--dim); }
-  .pick label img { width:40px; height:40px; image-rendering:pixelated; }
-  .pick label .ph { width:40px; height:40px; display:grid; place-items:center; font-size:22px; }
-  .pick input { display:none; }
-  .pick input:checked + label { border-color:var(--pink); color:var(--txt); background:var(--card2); }
+  .compose textarea { flex:1; background:#1d1521; color:var(--txt); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font:inherit; resize:none; outline:none; }
+  .compose textarea:focus { border-color:var(--pink); }
+  .compose .send { background:var(--pink); color:#2a1520; border:0; border-radius:10px; padding:8px 14px; font:inherit; font-weight:700; cursor:pointer; }
+  .compose .send:disabled { opacity:.5; }
+  .stbar { display:flex; gap:4px; flex-wrap:wrap; }
+  .stbar button { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:99px; padding:3px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  .stbar button:hover { border-color:#e8879f88; }
+  .stbar button.on { background:#4a3420; border-color:#e0a84a; color:#ffe2b0; }
   .err { color:#ff9a9a; font-size:12px; }
-  /* tabs + task board */
-  .tabs { display:flex; gap:4px; }
-  .tabs button { background:none; border:0; color:var(--dim); font:inherit; font-weight:700; padding:4px 10px; border-radius:8px; cursor:pointer; }
-  .tabs button.on { color:var(--txt); background:var(--card2); }
-  #taskBadge { font-style:normal; background:var(--bad); color:#fff; font-size:11px; padding:0 6px; border-radius:99px; margin-left:2px; }
-  .view { flex:1; display:flex; flex-direction:column; min-height:0; }
-  .view[hidden] { display:none; }
+
+  /* task board */
   .tbar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); }
   .filters { display:flex; gap:4px; flex-wrap:wrap; }
   .filters button, .tbar > button, .tform button, .task button { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:99px; padding:3px 10px; font:inherit; font-size:12px; cursor:pointer; }
   .filters button.on { border-color:var(--pink); background:#3b2a45; }
+  .tbar > button { white-space:nowrap; flex:none; }
   .tbar > button, .tform button[type=submit], .task button.main { background:var(--pink); color:#2a1520; border-color:var(--pink); font-weight:700; }
   .task button.warn { border-color:#e0a84a; color:#ffe2b0; }
   .task button.danger { border-color:#ef5b5b88; color:#ff9a9a; }
   .tform { display:flex; flex-direction:column; gap:6px; padding:10px 12px; border-bottom:1px solid var(--line); background:#ffffff05; }
-  .tform[hidden] { display:none; }
   .tform .r2 { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
   .tform input, .tform select, .tform textarea, .task textarea { background:#1d1521; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font:inherit; font-size:13px; }
   .tform input[name=title] { width:100%; }
@@ -108,9 +105,7 @@
   .tform textarea, .task textarea { width:100%; resize:vertical; }
   .tform button.ghost { background:none; }
   .tlist { flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
-  .tlist .none { color:var(--dim); text-align:center; margin:auto; font-size:13px; padding:20px; }
   .task { flex:none; background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
-  .tbar > button { white-space:nowrap; flex:none; }
   .task.late { border-color:#ef5b5b99; }
   .task.st-done { opacity:.6; }
   .task .head { cursor:pointer; }
@@ -128,47 +123,28 @@
   .task .desc { white-space:pre-wrap; word-break:break-word; }
   .task .cm { font-size:12px; } .task .cm b { margin-right:4px; } .task .cm span { color:var(--dim); margin-left:4px; font-size:11px; }
   .task .acts { display:flex; gap:6px; flex-wrap:wrap; }
-  .tbadge { position:absolute; transform:translate(-50%,-50%); background:#2d2130; color:#fff; border:2px solid #fff; border-radius:99px;
-            font:700 max(8px, calc(11px * var(--k)))/1 system-ui, sans-serif; padding:calc(2px * var(--k)) calc(6px * var(--k)); pointer-events:none; }
-  .tbadge.late { background:#d8344a; }
-  .compose .stbar { display:flex; gap:4px; flex-wrap:wrap; }
-  .compose .stbar button { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:99px; padding:3px 10px; font-size:12px; font-weight:500; }
-  .compose .stbar button:hover { border-color:#e8879f88; }
-  .compose .stbar button.on { background:#4a3420; border-color:#e0a84a; color:#ffe2b0; }
-  .sysmsg { align-self:center; font-size:12px; color:var(--dim); background:#ffffff0a; padding:3px 12px; border-radius:99px; text-align:center; }
-  .sysmsg b { color:var(--txt); }
 
-  /* ---------- cards ---------- */
-  main { padding:16px 20px 24px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); max-width:1560px; margin:0 auto; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; cursor:pointer; }
-  .card.off { opacity:.55; }
-  .card.sel { border-color:#5b8cff; }
-  .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  .name { font-weight:600; font-size:15px; }
-  .seat { background:var(--card2); color:var(--dim); font-size:11px; padding:1px 7px; border-radius:8px; margin-left:6px; }
-  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:6px; }
-  .user { color:var(--dim); font-size:12px; margin-top:2px; }
-  .doing { margin:10px 0; padding:8px 10px; background:var(--card2); border-radius:8px; min-height:36px; }
-  .doing small { color:var(--dim); display:block; font-size:11px; }
-  .bar { height:6px; background:var(--card2); border-radius:3px; overflow:hidden; margin:3px 0 8px; }
-  .bar > i { display:block; height:100%; }
-  .row { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); }
-  ul { margin:2px 0 0; padding-left:16px; font-size:12px; color:var(--dim); }
-  .apphead { font-size:11px; color:var(--dim); margin:8px 0 4px; }
-  .apps { display:flex; flex-wrap:wrap; gap:4px; }
-  .app { background:var(--card2); border-radius:6px; padding:2px 8px; font-size:12px; color:var(--txt); }
-  .app.on { background:#3b2a45; box-shadow:inset 0 0 0 1px #e8879f66; }
-  .app b { color:#f3b6c8; font-weight:600; }
-  .empty { color:var(--dim); padding:8px 20px 0; max-width:1560px; margin:0 auto; }
-  code { background:var(--card2); padding:1px 5px; border-radius:4px; }
+  dialog { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:14px; padding:18px; width:min(340px, 92vw); }
+  dialog::backdrop { background:#0008; }
+  dialog form { display:flex; flex-direction:column; gap:8px; }
+  dialog input { background:#1d1521; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  dialog .r { display:flex; gap:8px; justify-content:flex-end; margin-top:6px; }
+  dialog button { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:6px 14px; font:inherit; cursor:pointer; }
+  dialog button.main { background:var(--pink); color:#2a1520; border-color:var(--pink); font-weight:700; }
+
+  @media (max-width:1000px) {
+    .layout { grid-template-columns:1fr; padding:10px; gap:10px; }
+    .side { min-height:0; height:72vh; }
+    header { padding:10px 12px; gap:8px; }
+    .account { margin-left:0; width:100%; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>🐾 Office Monitor</h1>
+  <h1>🐾 Office</h1>
   <span class="sum" id="sum">กำลังโหลด…</span>
-  <span class="demo" id="demoTag" hidden>DEMO</span>
-  <span id="account" class="account" hidden></span>
+  <span class="account" id="account"></span>
 </header>
 
 <div class="layout">
@@ -176,13 +152,16 @@
     <canvas id="cv"></canvas>
     <div class="ov" id="ov"></div>
   </div>
-  <div class="chatwrap">
-    <div class="chat">
-      <h2><span class="tabs"><button data-tab="chat" class="on">💬 แชททีม</button><button data-tab="tasks">📋 งาน <i id="taskBadge" hidden></i></button></span> <span id="chatState"></span></h2>
+  <div class="side">
+    <div class="panel">
+      <h2><span class="tabs"><button data-tab="chat" class="on">💬 แชททีม</button><button data-tab="tasks">📋 งาน <i id="taskBadge" hidden></i></button></span><span id="netState"></span></h2>
       <div class="view" id="chatView">
         <div class="online" id="online"></div>
         <div class="msgs" id="msgs"><div class="none">ยังไม่มีข้อความ ทักทายกันเลย 👋</div></div>
-        <div class="compose" id="compose"></div>
+        <div class="compose">
+          <div class="stbar" id="stbar"></div>
+          <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button class="send" id="sendBtn">ส่ง</button></div>
+        </div>
       </div>
       <div class="view" id="taskView" hidden>
         <div class="tbar"><div class="filters" id="tFilters"></div><button id="newTaskBtn" hidden>+ สั่งงาน</button></div>
@@ -190,7 +169,7 @@
           <input type="text" name="title" maxlength="120" placeholder="ชื่องาน เช่น ทำรายงานยอดขายเดือนนี้" required>
           <div class="r2">
             <select name="assignee" required></select>
-            <select name="priority"><option value="normal">ปกติ</option><option value="urgent">🔥 ด่วน</option></select>
+            <select name="priority"><option value="normal">ปกติ (+10)</option><option value="urgent">🔥 ด่วน (+20)</option></select>
             <input type="date" name="due" title="กำหนดส่ง">
           </div>
           <textarea name="desc" rows="3" maxlength="2000" placeholder="รายละเอียด / ลิงก์ไฟล์ (ไม่ใส่ก็ได้)"></textarea>
@@ -202,10 +181,38 @@
   </div>
 </div>
 
-<div class="empty" id="hint" hidden></div>
-<main id="grid"></main>
+<dialog id="pwDlg">
+  <form id="pwForm">
+    <b>เปลี่ยนรหัสผ่าน</b>
+    <input type="password" name="old" placeholder="รหัสผ่านเดิม" autocomplete="current-password" required>
+    <input type="password" name="password" placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)" minlength="6" autocomplete="new-password" required>
+    <input type="password" name="again" placeholder="พิมพ์รหัสผ่านใหม่อีกครั้ง" autocomplete="new-password" required>
+    <span class="err" id="pwErr"></span>
+    <div class="r"><button type="button" id="pwCancel">ยกเลิก</button><button class="main">บันทึก</button></div>
+  </form>
+</dialog>
 
+<script src="/cats.js"></script>
 <script>
+// =====================================================================
+//  State (everything comes from GET /api/sync every 2 seconds)
+// =====================================================================
+let ME = null, USERS = [], BYNAME = {}, SEATUSER = {}, STATUSES = {}, TASKS = [], TODAY = "";
+let clockSkew = 0, lastId = 0, firstLoad = true, tick = 0;
+const STATUS_LABELS = { lunch:"🍚 ไปทานข้าว", toilet:"🚻 เข้าห้องน้ำ", meeting:"📞 ประชุม", out:"🚗 ออกไปข้างนอก", wfh:"🏠 WFH" };
+const STATUS_ICON = { lunch:"🍚", toilet:"🚻", meeting:"📞", out:"🚗", wfh:"🏠" };
+const TASK_STATUS = { new:"🆕 ใหม่", doing:"🔨 กำลังทำ", review:"📤 รอตรวจ", done:"✅ ปิดแล้ว" };
+const TASK_POINTS = { normal:10, urgent:20 };
+const SAY_MS = 10000;
+const said = {};          // username -> { text, at }  (speech bubbles)
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const who = name => BYNAME[name] || { username:name, name:name || "?", cat:"cream", seat:"" };
+const icon = u => catIcon(lookKeyOf(u));
+const fmtTime = t => new Date(t).toLocaleTimeString("th-TH", { hour:"2-digit", minute:"2-digit" });
+const awayFor = s => { const m = Math.max(0, Math.round((Date.now() - clockSkew - s.since) / 60000)); return m < 1 ? "เพิ่งไป" : m < 60 ? `${m} นาที` : `${Math.floor(m / 60)} ชม. ${m % 60} นาที`; };
+const thaiDateShort = d => { try { return new Date(d + "T00:00:00+07:00").toLocaleDateString("th-TH", { day:"numeric", month:"short", timeZone:"Asia/Bangkok" }); } catch { return d; } };
+
 // =====================================================================
 //  Isometric room. World units: x goes right-down, y goes left-down,
 //  z is height in screen pixels. Logical canvas is 960x610.
@@ -215,128 +222,16 @@ const W = 17, D = 11, WALL = 150;
 const OX = 384, OY = 150, TW = 32, TH = 16;
 const iso = (x, y, z = 0) => [OX + (x - y) * TW, OY + (x + y) * TH - z];
 
-// monitored desks (one cat per desk); x = desk's left corner
+// desks; x/y = desk's back-left corner. 1-4 right side, 5-10 left side (shown once someone sits there)
 const SEATS = {
-  "2": { x: 8.0,  y: 4.6 },
-  "4": { x: 10.1, y: 4.6 },
-  "1": { x: 12.2, y: 4.6 },
-  "3": { x: 14.3, y: 4.6 },
+  "2": { x: 8.0, y: 4.6 }, "4": { x: 10.1, y: 4.6 }, "1": { x: 12.2, y: 4.6 }, "3": { x: 14.3, y: 4.6 },
+  "5": { x: 0.3, y: 5.0 }, "6": { x: 2.3, y: 5.0 }, "7": { x: 4.3, y: 5.0 },
+  "8": { x: 0.3, y: 8.0 }, "9": { x: 2.3, y: 8.0 }, "10": { x: 4.3, y: 8.0 },
 };
-const SEAT_ORDER = Object.keys(SEATS);
+const DRAW_ORDER = ["5", "6", "7", "8", "9", "10", "2", "4", "1", "3"];   // back to front
+const HEADS = {};      // seat -> { hx, hy } screen position of the cat head (logical px)
+let MEET_HEADS = [];   // meeting room cats: [{ username, hx, hy }]
 
-// one cat per seat number
-const CATS = {
-  "1": { fur:"#f7a84c", line:"#b85c1c", ear:"#f4a99e", eye:"#161616", muzzle:"#fff3e0", stripes:"#e0741c", blush:"#f58b6f", happy:true }, // orange tabby
-  "2": { fur:"#3d4047", line:"#16171b", ear:"#f0953a", eye:"#5cbf52", blaze:"#ffffff", fluffy:true, whisk:"#e9e9e9" },             // black & white, green eyes
-  "3": { fur:"#fbf6f7", line:"#cdb6be", ear:"#f5a3bb", eye:"#8a5566", blush:"#f7b3c6", fluffy:true, lashes:true, collar:"#ef8fae" }, // white fluffy, pink collar
-  "4": { fur:"#8f9299", line:"#4b4e55", ear:"#c49a9a", eye:"#a9cde8", muzzle:"#dcd8d3", stripes:"#6a6d74", grumpy:true, whisk:"#d4d4d4" }, // grumpy grey
-};
-
-// guests (people chatting without a desk) get one of these, picked from their name
-const GUEST_LOOKS = [
-  { fur:"#f3e3c8", line:"#a88a5c", ear:"#f2b3a8", eye:"#3b6fb6", muzzle:"#fffaf0", blush:"#f5b5a0" },                  // cream
-  { fur:"#a8784f", line:"#5a3a22", ear:"#e8a99a", eye:"#8fbf4a", muzzle:"#e9d6c0", stripes:"#7a5233" },               // brown tabby
-  { fur:"#b7c3d6", line:"#5d6b82", ear:"#e8b0bf", eye:"#e0a92e", fluffy:true, whisk:"#ffffff" },                      // blue-grey
-  { fur:"#2b2b30", line:"#0e0e10", ear:"#c77a8a", eye:"#f0c63a", whisk:"#cfcfcf" },                                   // black
-  { fur:"#d9c9e8", line:"#8a73a6", ear:"#f2b0c8", eye:"#7a4fb0", blush:"#f0a8c8", fluffy:true },                      // lilac
-];
-const nameHash = s => [...String(s)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7);
-const lookFor = (seat, name) => CATS[seat] || GUEST_LOOKS[nameHash(name) % GUEST_LOOKS.length];
-// away status set with the buttons under the chat (same list as server.js STATUS_LABELS)
-const STATUS_LABELS = { lunch:"🍚 ไปทานข้าว", meeting:"📞 ประชุม", out:"🚗 ออกไปข้างนอก", wfh:"🏠 WFH" };
-const STATUS_ICON = { lunch:"🍚", meeting:"📞", out:"🚗", wfh:"🏠" };
-let STATUSES = {};        // "s:<seat>" / "n:<name>" -> { status, since, name, seat }
-let clockSkew = 0;        // browser clock minus server clock
-const statusKey = (seat, name) => seat ? "s:" + seat : "n:" + name;
-const awayFor = s => { const m = Math.max(0, Math.round((Date.now() - clockSkew - s.since) / 60000)); return m < 1 ? "เพิ่งไป" : m < 60 ? `${m} นาที` : `${Math.floor(m / 60)} ชม. ${m % 60} นาที`; };
-let ONLINE = [];          // people with the page open (from chat presence): [{ name, seat }]
-let GUEST_HEADS = [];     // meeting room cats: [{ key, name, hx, hy }]
-// everyone online sits in the meeting room (desk cats stay at their desks too); 6 chairs
-function meetList() {
-  const out = [], seen = new Set();
-  for (const v of [...ONLINE].sort((a, b) => a.name.localeCompare(b.name))) {
-    const key = v.seat || "g:" + v.name;
-    if (seen.has(key) || STATUSES[statusKey(v.seat, v.name)]) continue;   // away people leave the room
-    seen.add(key); out.push({ key, name: v.name, seat: v.seat || "" });
-  }
-  return out.slice(0, 6);
-}
-
-const DEMO = new URLSearchParams(location.search).has("demo");
-let seatMap = {};      // seat -> HOSTNAME (from /api/config)
-let machines = [];     // from API
-let selected = null;   // hostname
-let tick = 0;
-let assignments = {};
-const HEADS = {};      // seat -> {hx, hy} screen position of the cat head (logical px)
-
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
-const color = v => v >= 85 ? "var(--bad)" : v >= 60 ? "var(--warn)" : "var(--ok)";
-
-// ---------- data ----------
-function demoData() {
-  const t = Date.now() / 1000;
-  const wob = (b, a, s) => Math.max(0, Math.min(100, Math.round(b + a * Math.sin(t / s))));
-  return [
-    { hostname:"PC-ACC01", user:"OFFICE\\som", online:true, cpu:wob(35,20,3), ramUsedGB:9.2, ramTotalGB:16, uptimeH:2.4,
-      topProcs:[{name:"EXCEL",cpu:wob(25,15,3)},{name:"chrome",cpu:6}], activeWindow:{app:"EXCEL",title:"งบเดือน พ.ย. 2569.xlsx"} },
-    { hostname:"PC-DEV02", user:"OFFICE\\nok", online:true, cpu:wob(88,8,2), ramUsedGB:27.1, ramTotalGB:32, uptimeH:30.1,
-      topProcs:[{name:"node",cpu:wob(70,10,2)},{name:"Code",cpu:12}], activeWindow:null },
-    { hostname:"PC-SHARE04", user:"OFFICE\\may", online:true, cpu:2, ramUsedGB:3.1, ramTotalGB:8, uptimeH:200,
-      topProcs:[], activeWindow:null },
-    { hostname:"PC-DES03", user:"OFFICE\\may", online:false, agoSec:540, cpu:0, ramUsedGB:0, ramTotalGB:16, uptimeH:0, topProcs:[] },
-  ];
-}
-
-async function load() {
-  if (DEMO) {
-    seatMap = { "1":"PC-ACC01", "2":"PC-DEV02", "3":"PC-DES03", "4":"PC-SHARE04" };
-    machines = demoData();
-    return;
-  }
-  const [cfg, list] = await Promise.all([
-    fetch("/api/config").then(r => r.json()).catch(() => ({ seats:{} })),
-    fetch("/api/machines").then(r => r.json()),
-  ]);
-  seatMap = cfg.seats || {};
-  machines = list;
-}
-
-// which machine sits in which seat
-function seatAssignments() {
-  const bySeat = {};
-  const byHost = Object.fromEntries(machines.map(m => [m.hostname.toUpperCase(), m]));
-  const used = new Set();
-  for (const s of Object.keys(SEATS)) {
-    const h = seatMap[s];
-    if (h) { bySeat[s] = byHost[h] || { hostname:h, online:false, missing:true }; used.add(h); }
-  }
-  // seats with no fixed machine get the remaining machines in name order
-  const free = machines.filter(m => !used.has(m.hostname.toUpperCase()));
-  for (const s of ["1","2","3","4"]) if (!seatMap[s] && free.length) bySeat[s] = free.shift();
-  return bySeat;
-}
-
-function doingText(m) {
-  if (!m || m.missing) return "ยังไม่ได้ติดตั้ง";
-  if (!m.online) return "ดับ / ไม่ได้ส่งข้อมูล";
-  if (m.activeWindow && m.activeWindow.app) return `${m.activeWindow.app} — ${m.activeWindow.title}`;
-  const apps = m.apps || [];
-  const hot = [...apps].sort((a, b) => (b.cpu || 0) - (a.cpu || 0))[0];
-  if (hot && hot.cpu >= 1) return `${appLabel(hot)} (${hot.cpu}%)`;
-  const p = (m.topProcs || [])[0];
-  if (p && p.cpu >= 5) return `${p.name} (${p.cpu}%)`;
-  if (!m.user) return "ไม่มีคนล็อกอิน";
-  if (apps.length) return `เปิด ${apps.slice(0, 3).map(appLabel).join(", ")}`;
-  return "ว่าง 💤";
-}
-// readable app name from the agent's file description ("Visual Studio Code", "Google Chrome", ...)
-const appLabel = a => (a.desc || a.name || "").replace(/^Microsoft (?=(Excel|Word|PowerPoint|Outlook|Teams|Edge)\b)/, "");
-const isBusy = m => m && m.online && (m.cpu >= 10 || ((m.topProcs||[])[0]?.cpu || 0) >= 5);
-
-// =====================================================================
-//  Drawing helpers
-// =====================================================================
 const cv = document.getElementById("cv");
 const g = cv.getContext("2d");
 const room = document.getElementById("room");
@@ -377,20 +272,16 @@ const wallY = (x0, x1, z0, z1, fill, stroke) => poly([iso(x0, 0.02, z0), iso(x1,
 const wallX = (y0, y1, z0, z1, fill, stroke) => poly([iso(0.02, y0, z0), iso(0.02, y1, z0), iso(0.02, y1, z1), iso(0.02, y0, z1)], fill, stroke);
 function blob(x, y, z, r, c) { const [sx, sy] = iso(x, y, z); g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.fillStyle = c; g.fill(); }
 
-// ---------- room pieces ----------
 function drawShell() {
   cube(-0.3, -0.3, W + 0.3, D + 0.3, 12, -12, "#e3cbc2", "rgba(0,0,0,.15)");        // floor slab
   floorQuad(0, 0, W, D, "#f7efe9");
   g.lineWidth = 1; g.strokeStyle = "rgba(120,80,90,.08)";
   for (let i = 1; i < W; i++) { g.beginPath(); g.moveTo(...iso(i, 0)); g.lineTo(...iso(i, D)); g.stroke(); }
   for (let j = 1; j < D; j++) { g.beginPath(); g.moveTo(...iso(0, j)); g.lineTo(...iso(W, j)); g.stroke(); }
-
   cube(-0.3, -0.3, 0.3, D + 0.3, WALL, 0, "#f3c6d5");          // left wall
   cube(0, -0.3, W, 0.3, WALL, 0, "#f8dbe5");                   // back wall
   wallY(0, W, 0, 8, "#e8a5ba"); wallX(0, D, 0, 8, "#dc93aa");  // skirting
-
-  // windows with wooden slats on the back wall
-  wallY(10.8, 16.4, 44, 128, "#5a4450");
+  wallY(10.8, 16.4, 44, 128, "#5a4450");                       // windows with wooden slats
   for (let k = 0; k < 3; k++) {
     const a = 11.0 + k * 1.8;
     wallY(a, a + 1.6, 50, 122, "#c9825a");
@@ -399,34 +290,23 @@ function drawShell() {
   }
   cube(7.0, 0, 2.2, 0.35, 14, 118, "#ffffff");                  // aircon
   drawClock(...iso(9.6, 0.02, 82));
-
-  // sign on the left wall (text is a DOM label)
-  wallX(5.0, 9.5, 70, 122, "#c2416b");
+  wallX(5.0, 9.5, 70, 122, "#c2416b");                          // sign (text is a DOM label)
   wallX(5.15, 9.35, 74, 118, "#e8879f");
 }
 
-// Wall clock showing real Thailand time (UTC+7, no daylight saving) whatever the viewer's time zone.
-// The face lies on the back wall: "right" on the wall is the iso x direction, "up" is screen up.
+// wall clock with real Thailand time (UTC+7, no daylight saving), face projected onto the back wall
 function thaiNow() {
   const d = new Date(Date.now() + 7 * 3600 * 1000);
   return { h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds() + d.getUTCMilliseconds() / 1000 };
 }
 function drawClock(cx, cy) {
-  const ex = [0.894, 0.447], R = 12;                    // unit vector along the wall
+  const ex = [0.894, 0.447], R = 12;
   const at = (ang, r) => [cx + Math.sin(ang) * r * ex[0], cy + Math.sin(ang) * r * ex[1] - Math.cos(ang) * r];
   const ring = r => { const pts = []; for (let i = 0; i < 36; i++) pts.push(at(i / 36 * Math.PI * 2, r)); return pts; };
-  poly(ring(R + 2), "#c2416b");
-  poly(ring(R), "#ffffff");
-  for (let i = 0; i < 12; i++) {                         // hour ticks
-    const [x, y] = at(i / 12 * Math.PI * 2, R - 2);
-    g.fillStyle = i % 3 ? "#c9b3bf" : "#3a2a33"; g.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
-  }
-  const { h, m, s } = thaiNow();
-  const hand = (ang, len, w, c) => {
-    g.strokeStyle = c; g.lineWidth = w; g.lineCap = "round";
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(...at(ang, len)); g.stroke();
-  };
-  const T = Math.PI * 2;
+  poly(ring(R + 2), "#c2416b"); poly(ring(R), "#ffffff");
+  for (let i = 0; i < 12; i++) { const [x, y] = at(i / 12 * Math.PI * 2, R - 2); g.fillStyle = i % 3 ? "#c9b3bf" : "#3a2a33"; g.fillRect(x - 0.8, y - 0.8, 1.6, 1.6); }
+  const { h, m, s } = thaiNow(), T = Math.PI * 2;
+  const hand = (ang, len, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(cx, cy); g.lineTo(...at(ang, len)); g.stroke(); };
   hand(((h % 12) + m / 60) / 12 * T, 6, 2, "#3a2a33");
   hand((m + s / 60) / 60 * T, 9, 1.4, "#3a2a33");
   hand(s / 60 * T, 10, 0.8, "#e04870");
@@ -434,27 +314,29 @@ function drawClock(cx, cy) {
   g.lineCap = "butt";
 }
 
+// everyone online (and not away) sits in the meeting room too; 6 chairs
+function meetList() {
+  return USERS.filter(u => u.online && !STATUSES[u.username]).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 6);
+}
 function meetingRoom() {
   floorQuad(0, 0, 5.6, 3.6, "#e4e8f2");
-  cube(0.5, 0.2, 0.25, 3.0, 70, 0, "#ffffff");                   // whiteboard on the side
-  // online guests sit here: back row first (behind the table), then the front row
-  GUEST_HEADS = [];
+  cube(0.5, 0.2, 0.25, 3.0, 70, 0, "#ffffff");                   // whiteboard
+  MEET_HEADS = [];
   const meet = meetList();
-  const guestAt = (i, cx, cy) => {
-    const p = meet[i]; if (!p) return;
+  const sit = (i, cx, cy) => {
+    const u = meet[i]; if (!u) return;
     const [hx, hy] = iso(cx, cy, 44);
-    GUEST_HEADS.push({ key: p.key, name: p.name, hx, hy });
-    withPen(g, hx * K, hy * K, 1.3 * K, () => drawCat(lookFor(p.seat, p.name), 0, 0, "work"));
+    MEET_HEADS.push({ username: u.username, name: u.name, hx, hy });
+    withPen(g, hx * K, hy * K, 1.3 * K, () => drawCat(lookOf(u), 0, 0, "work"));
   };
-  [1.4, 2.5, 3.6].forEach((x, i) => { cube(x, 0.45, 0.5, 0.45, 16, 0, "#9a8fb5"); guestAt(i, x + 0.25, 0.67); });
+  [1.4, 2.5, 3.6].forEach((x, i) => { cube(x, 0.45, 0.5, 0.45, 16, 0, "#9a8fb5"); sit(i, x + 0.25, 0.67); });
   cube(1.2, 1.1, 3.2, 1.4, 26, 0, "#ead3b9");
-  [1.4, 2.5, 3.6].forEach((x, i) => { cube(x, 2.75, 0.5, 0.45, 16, 0, "#9a8fb5"); guestAt(i + 3, x + 0.25, 2.97); });
-  // glass walls
+  [1.4, 2.5, 3.6].forEach((x, i) => { cube(x, 2.75, 0.5, 0.45, 16, 0, "#9a8fb5"); sit(i + 3, x + 0.25, 2.97); });
   const glass = "rgba(190,225,245,.32)", frame = "#6d5a68";
   poly([iso(0, 3.6, 0), iso(5.6, 3.6, 0), iso(5.6, 3.6, 110), iso(0, 3.6, 110)], glass, frame, 1.5);
   poly([iso(5.6, 0, 0), iso(5.6, 2.4, 0), iso(5.6, 2.4, 110), iso(5.6, 0, 110)], glass, frame, 1.5);
-  cube(5.55, 2.4, 0.08, 0.08, 110, 0, "#6d5a68");
-  cube(5.55, 3.52, 0.08, 0.08, 110, 0, "#6d5a68");
+  cube(5.55, 2.4, 0.08, 0.08, 110, 0, frame);
+  cube(5.55, 3.52, 0.08, 0.08, 110, 0, frame);
 }
 
 function deskAt(x, y, w, d, base = "#ecc9a2", h = 30) {
@@ -468,21 +350,51 @@ function chairAt(cx, cy, base = "#5d4a62", facing = "front") {
   if (facing === "front") cube(cx - 0.32, cy - 0.42, 0.64, 0.12, 28, 17, base);
   else cube(cx - 0.32, cy + 0.3, 0.64, 0.12, 28, 17, base);
 }
-function monitorBack(x, y, w, state) {
+function monitorBack(x, y, w, glow) {
   cube(x + w / 2 - 0.06, y + 0.02, 0.12, 0.08, 6, 30, "#4a4350");           // stand
   cube(x, y, w, 0.09, 24, 34, "#3d3541");
-  const glow = { busy:"#7fb2ff", hot:"#ff6b6b", idle:"#d7dfef", lock:"#7b8bc0" }[state];
   if (glow) poly([iso(x, y, 58), iso(x + w, y, 58), iso(x + w, y + 0.09, 58), iso(x, y + 0.09, 58)], glow, glow, 2);
 }
 
-function leftCluster() {
-  g.globalAlpha = 0.5;
-  for (const y of [5.4, 8.4]) {
-    for (const cx of [1.4, 3.0, 4.6]) chairAt(cx, y - 0.55, "#7d7480");
-    deskAt(0.6, y, 4.8, 1.1, "#d9c6b3");
-    for (const cx of [1.4, 3.0, 4.6]) monitorBack(cx - 0.55, y + 0.3, 1.1, null);
+function drawSeat(id) {
+  const { x, y } = SEATS[id], w = 1.8, d = 1.1;
+  const u = SEATUSER[id];
+  const cx = x + 0.9, cy = y - 0.55;
+  if (Number(id) > 4 && !u) {                     // left-side desk nobody uses yet: faded
+    g.globalAlpha = 0.45;
+    chairAt(cx, cy, "#7d7480"); deskAt(x, y, w, d, "#d9c6b3"); monitorBack(x + 0.25, y + 0.3, 1.3, null);
+    g.globalAlpha = 1;
+    delete HEADS[id];
+    return;
   }
-  g.globalAlpha = 1;
+  const away = u && STATUSES[u.username];
+  const online = u && u.online;
+  const hasCat = online && !away;
+  const mood = u && u.visible ? "work" : "sleep";
+  const typing = u && said[u.username] && Date.now() - said[u.username].at < SAY_MS;
+  const look = u ? lookOf(u) : null;
+
+  chairAt(cx, cy);
+  const [hx, top] = iso(cx, y + 0.3, 58);
+  const hy = top - 26;
+  HEADS[id] = { hx, hy };
+  const bob = typing && (tick + Number(id)) % 4 < 2 ? 1 : 0;
+  if (hasCat) withPen(g, hx * K, (hy + bob * 2) * K, 2 * K, () => drawCat(look, 0, 0, mood));
+
+  deskAt(x, y, w, d);
+  cube(x + 0.25, y + 0.55, 0.9, 0.28, 2, 30, "#f6f1f4");                 // keyboard
+  cube(x + 1.3, y + 0.65, 0.2, 0.2, 7, 30, look ? (look.fur === "#fbf6f7" ? "#f5a3bb" : look.fur) : "#d8c8d0");   // mug
+  monitorBack(x + 0.25, y + 0.3, 1.3, online ? (u.visible ? "#7fb2ff" : "#d7dfef") : null);
+  cube(x + w - 0.25, y + d - 0.12, 0.12, 0.08, 3, 30, online ? "#3ecf8e" : "#8a7f88");      // LED
+  if (away) {                                       // status icon where the cat would be
+    g.font = "22px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(STATUS_ICON[away.status] || "💤", hx, hy + 4 + (tick % 20 < 10 ? 0 : -1));
+  }
+  withPen(g, hx * K, hy * K, 2 * K, () => {
+    if (hasCat && mood === "work") drawPaws(look, 13, typing, tick);
+    if (hasCat && mood === "sleep") drawZzz(tick);
+  });
 }
 
 function frontRow() {
@@ -493,187 +405,13 @@ function frontRow() {
   cube(13.6, 8.1, 0.6, 0.4, 9, 30, "#efe6da");
   chairAt(9.2, 9.5, "#5d4a62", "back"); chairAt(14.6, 9.5, "#5d4a62", "back");
 }
-
 function props() {
-  // plants
-  for (const [x, y] of [[16.1, 0.4], [0.35, 10.1], [6.3, 0.4]]) {
+  for (const [x, y] of [[16.1, 0.4], [0.35, 10.3], [6.3, 0.4]]) {                                  // plants
     cube(x, y, 0.55, 0.55, 14, 0, "#e8879f");
     blob(x + 0.28, y + 0.28, 30, 13, "#6dbf7f"); blob(x + 0.1, y + 0.3, 24, 9, "#58a86c"); blob(x + 0.45, y + 0.2, 38, 9, "#7fd190");
   }
-  // water cooler
-  cube(16.2, 10.0, 0.6, 0.6, 38, 0, "#ffffff");
-  blob(16.5, 10.3, 52, 9, "rgba(120,190,240,.85)");
-  // bins
-  cube(7.1, 5.5, 0.45, 0.45, 14, 0, "#9a9098");
-  // rug under the team desks
-  // (drawn earlier in drawScene)
-}
-
-// =====================================================================
-//  Cats (pixel art drawn on device pixels so they stay crisp)
-// =====================================================================
-let PEN = { ctx: g, ox: 0, oy: 0, s: 1 };
-const P = (x, y, w, h, c) => {
-  const { ctx, ox, oy, s } = PEN;
-  const x0 = Math.round(ox + x * s), y0 = Math.round(oy + y * s);
-  const x1 = Math.round(ox + (x + w) * s), y1 = Math.round(oy + (y + h) * s);
-  ctx.fillStyle = c; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-};
-function ell(cx, cy, rx, ry, c) {
-  for (let dy = -ry; dy <= ry; dy++) {
-    const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)));
-    P(cx - hw, cy + dy, hw * 2 + 1, 1, c);
-  }
-}
-function ear(tipX, tipY, l, r, baseY, c) {
-  for (let y = tipY; y <= baseY; y++) {
-    const t = (y - tipY) / (baseY - tipY);
-    const p = tipX + (l - tipX) * t, q = tipX + (r - tipX) * t;
-    const a = Math.min(p, q), b = Math.max(p, q);
-    P(a, y, Math.max(1, Math.round(b - a) + 1), 1, c);
-  }
-}
-function withPen(ctx, ox, oy, s, fn) {
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const prev = PEN; PEN = { ctx, ox, oy, s }; fn(); PEN = prev;
-  ctx.restore();
-}
-
-// mood: "work" | "hot" | "sleep"
-function drawCat(id, cx, cy, mood) {
-  const c = typeof id === "object" ? id : CATS[id];
-  const ink = "#2a2024";
-  for (const s of [-1, 1]) {
-    ear(cx + s * 10, cy - 18, cx + s * 14, cx + s * 2, cy - 4, c.line);
-    ear(cx + s * 10, cy - 17, cx + s * 13, cx + s * 3, cy - 4, c.fur);
-    ear(cx + s * 10, cy - 13, cx + s * 11, cx + s * 6, cy - 6, c.ear);
-  }
-  ell(cx, cy, 14, 11, c.line);
-  ell(cx, cy, 13, 10, c.fur);
-  if (c.fluffy) {
-    for (const s of [-1, 1]) {
-      const x = s < 0 ? cx - 16 : cx + 14;
-      P(x, cy + 1, 3, 2, c.line); P(x + (s < 0 ? 1 : 0), cy + 1, 2, 1, c.fur);
-      P(x + (s < 0 ? 1 : -1), cy + 4, 3, 2, c.line); P(x + (s < 0 ? 2 : -1), cy + 4, 2, 1, c.fur);
-    }
-    P(cx - 2, cy - 12, 2, 2, c.line); P(cx + 1, cy - 13, 2, 3, c.line);
-    P(cx - 1, cy - 11, 2, 2, c.fur); P(cx + 1, cy - 12, 2, 3, c.fur);
-  }
-  if (c.stripes) {
-    P(cx - 5, cy - 9, 2, 3, c.stripes); P(cx - 1, cy - 10, 2, 4, c.stripes); P(cx + 4, cy - 9, 2, 3, c.stripes);
-    for (const s of [-1, 1]) { const x = s < 0 ? cx - 13 : cx + 11; P(x, cy, 3, 1, c.stripes); P(x, cy + 3, 3, 1, c.stripes); }
-  }
-  if (c.blaze) { P(cx - 1, cy - 10, 3, 7, c.blaze); P(cx - 3, cy - 3, 7, 3, c.blaze); ell(cx, cy + 5, 7, 4, c.blaze); }
-  if (c.muzzle) ell(cx, cy + 5, 6, 3, c.muzzle);
-
-  for (const s of [-1, 1]) {
-    const ex = cx + s * 6, ey = cy + 1;
-    if (mood === "sleep") {
-      P(ex - 3, ey, 1, 1, ink); P(ex - 2, ey + 1, 5, 1, ink); P(ex + 3, ey, 1, 1, ink);
-    } else if (mood === "hot") {
-      for (let i = 0; i < 3; i++) { P(ex + s * (2 - i) - 1, ey - 2 + i, 2, 1, ink); P(ex + s * (2 - i) - 1, ey + 2 - i, 2, 1, ink); }
-    } else {
-      ell(ex, ey, 3, 4, c.eye);
-      ell(ex, ey + 1, 2, 2, "#111");
-      P(ex - 2, ey - 3, 2, 2, "#fff"); P(ex + 1, ey + 2, 1, 1, "#fff");
-      if (c.lashes) { const ox = s < 0 ? ex - 5 : ex + 4; P(ox, ey - 2, 2, 1, ink); P(ox + (s < 0 ? -1 : 1), ey - 3, 1, 1, ink); }
-      if (c.grumpy) P(ex - 3, ey - 4, 7, 3, c.fur);
-    }
-    if (c.grumpy) for (let i = 0; i < 3; i++) P(ex + s * (2 - i * 2) - 1, ey - 5 + i, 2, 1, ink);
-  }
-  P(cx - 1, cy + 4, 3, 1, "#ef8399"); P(cx, cy + 5, 1, 1, "#ef8399");
-  const m = "#5b3b3f";
-  if (c.happy && mood !== "sleep") {
-    P(cx - 3, cy + 6, 7, 3, "#7a1e2a"); P(cx - 2, cy + 8, 5, 1, "#f27b8f");
-  } else if (c.grumpy) {
-    P(cx - 3, cy + 8, 1, 1, m); P(cx - 2, cy + 7, 5, 1, m); P(cx + 3, cy + 8, 1, 1, m);
-  } else {
-    P(cx - 3, cy + 6, 1, 1, m); P(cx - 2, cy + 7, 2, 1, m); P(cx, cy + 6, 1, 1, m); P(cx + 1, cy + 7, 2, 1, m); P(cx + 3, cy + 6, 1, 1, m);
-  }
-  if (c.blush) { P(cx - 11, cy + 4, 3, 1, c.blush); P(cx + 9, cy + 4, 3, 1, c.blush); }
-  if (c.whisk) for (const s of [-1, 1]) { const x = s < 0 ? cx - 19 : cx + 14; P(x, cy + 4, 6, 1, c.whisk); P(x, cy + 6, 6, 1, c.whisk); }
-  if (c.collar) { P(cx - 8, cy + 10, 17, 2, c.collar); ell(cx, cy + 12, 2, 2, "#f9c9d8"); P(cx, cy + 12, 1, 1, c.collar); }
-  if (mood === "hot") { P(cx + 15, cy - 7, 2, 1, "#7cc4ff"); P(cx + 14, cy - 6, 4, 3, "#7cc4ff"); P(cx + 15, cy - 5, 1, 1, "#fff"); }
-}
-
-// paws hooked over the monitor's top edge (the edge slopes down to the right)
-function drawPaws(id, topY, typing) {
-  const c = CATS[id];
-  for (const s of [-1, 1]) {
-    const up = typing && ((tick >> 1) + (s > 0 ? 1 : 0)) % 2 ? 1 : 0;
-    const px = s * 10, py = topY - 2 - up + s * 5;
-    P(px - 3, py, 7, 4, c.line); P(px - 2, py + 1, 5, 2, c.fur);
-    P(px - 1, py + 3, 1, 1, c.line); P(px + 1, py + 3, 1, 1, c.line);
-  }
-}
-
-function drawZzz() {
-  const d = (tick >> 1) % 6, c = "#6b5a8a";
-  for (const [x, y, n] of [[17, -16 - d, 6], [24, -24 - d, 4]]) {
-    P(x, y, n, 1, c); P(x, y + n - 1, n, 1, c);
-    for (let i = 1; i < n - 1; i++) P(x + n - 1 - i, y + i, 1, 1, c);
-  }
-}
-
-// small cat portraits for the chat (data URLs, cached)
-const ICONS = {};
-function catIcon(seat, name = "") {
-  const key = CATS[seat] ? seat : "g:" + name;
-  if (ICONS[key]) return ICONS[key];
-  const c = document.createElement("canvas"); c.width = c.height = 88;
-  withPen(c.getContext("2d"), 44, 50, 2, () => drawCat(lookFor(seat, name), 0, 0, "work"));
-  return ICONS[key] = c.toDataURL();
-}
-const avatar = (seat, cls = "", name = "") => `<img class="${cls}" src="${catIcon(seat, name)}" alt="">`;
-
-// =====================================================================
-//  Scene
-// =====================================================================
-function seatState(m) {
-  const online = m && m.online;
-  const hasCat = !!(online && m.user);
-  return {
-    online, hasCat,
-    mood: !hasCat ? null : m.cpu >= 85 ? "hot" : isBusy(m) ? "work" : "sleep",
-    screen: !online ? null : m.cpu >= 85 ? "hot" : isBusy(m) ? "busy" : (m.user ? "idle" : "lock"),
-    typing: hasCat && isBusy(m),
-  };
-}
-
-function drawSeat(id) {
-  const { x, y } = SEATS[id], w = 1.8, d = 1.1;
-  const m = assignments[id];
-  const st = seatState(m);
-  const away = STATUSES[statusKey(id, "")];
-  if (away) { st.hasCat = false; st.typing = false; st.mood = null; }   // the cat has left its desk
-  const cx = x + 0.9, cy = y - 0.55;
-  if (m && m.hostname === selected) {
-    poly([iso(cx - 0.8, cy - 0.8), iso(cx + 0.8, cy - 0.8), iso(cx + 0.8, cy + 0.8), iso(cx - 0.8, cy + 0.8)], "rgba(91,140,255,.18)", "#5b8cff", 2);
-  }
-  chairAt(cx, cy, "#5d4a62");
-
-  const [hx, top] = iso(cx, y + 0.3, 58);
-  const hy = top - 26;
-  HEADS[id] = { hx, hy };
-  const bob = st.typing && (tick + Number(id)) % 4 < 2 ? 1 : 0;
-  if (st.hasCat) withPen(g, hx * K, (hy + bob * 2) * K, 2 * K, () => drawCat(id, 0, 0, st.mood));
-
-  deskAt(x, y, w, d);
-  cube(x + 0.25, y + 0.55, 0.9, 0.28, 2, 30, "#f6f1f4");                 // keyboard
-  cube(x + 1.3, y + 0.65, 0.2, 0.2, 7, 30, CATS[id].fur === "#fbf6f7" ? "#f5a3bb" : CATS[id].fur); // mug in the cat's colour
-  monitorBack(x + 0.25, y + 0.3, 1.3, st.screen);
-  cube(x + w - 0.25, y + d - 0.12, 0.12, 0.08, 3, 30, st.online ? "#3ecf8e" : "#ef5b5b");   // power LED
-  if (away) {                                       // status icon where the cat would be
-    g.font = "22px 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(STATUS_ICON[away.status] || "💤", hx, hy + 4 + (tick % 20 < 10 ? 0 : -1));
-  }
-
-  withPen(g, hx * K, hy * K, 2 * K, () => {
-    if (st.hasCat && st.mood !== "sleep") drawPaws(id, 13, st.typing);
-    if (st.hasCat && st.mood === "sleep") drawZzz();
-    if (st.mood === "hot" && tick % 6 < 3) { P(-1, -33, 2, 6, "#ef5b5b"); P(-1, -25, 2, 2, "#ef5b5b"); }
-  });
+  cube(16.2, 10.0, 0.6, 0.6, 38, 0, "#ffffff"); blob(16.5, 10.3, 52, 9, "rgba(120,190,240,.85)");   // water cooler
+  cube(7.1, 5.5, 0.45, 0.45, 14, 0, "#9a9098");                                                    // bin
 }
 
 function render() {
@@ -683,314 +421,189 @@ function render() {
   drawShell();
   floorQuad(7.5, 3.4, 9.2, 3.0, "rgba(232,135,159,.22)", "rgba(232,135,159,.45)");   // team rug
   meetingRoom();
-  leftCluster();
-  for (const id of SEAT_ORDER) drawSeat(id);
+  for (const id of DRAW_ORDER) drawSeat(id);
   frontRow();
   props();
   tick++;
 }
 
-// =====================================================================
-//  Overlay: labels, desk numbers, speech bubbles
-// =====================================================================
+// ---------- overlay: labels, desk numbers, bubbles, task badges ----------
 const pct = (sx, sy) => `left:${sx / LW * 100}%;top:${sy / LH * 100}%`;
+let leftUsed = false;
 function layoutLabels() {
   ov.querySelectorAll(".zone,.wallsign,.num").forEach(e => e.remove());
-  const add = (html) => ov.insertAdjacentHTML("beforeend", html);
+  const add = html => ov.insertAdjacentHTML("beforeend", html);
   const [sx, sy] = iso(0.02, 9.35, 118);
   add(`<div class="wallsign" style="${pct(sx, sy)}">🐾 OFFICE</div>`);
   add(`<div class="zone" style="${pct(...iso(2.8, 1.8, 128))}">ห้องประชุม<small>Meeting</small></div>`);
-  add(`<div class="zone" style="${pct(...iso(3.0, 7.0, 70))}">ยังไม่ได้ติดตั้ง<small>Not monitored</small></div>`);
-  add(`<div class="zone" style="${pct(...iso(16.4, 4.9, 4))}">ทีมแมว<small>4 โต๊ะ</small></div>`);
-  for (const [id, s] of Object.entries(SEATS)) add(`<div class="num" style="${pct(...iso(s.x + 0.9, s.y + 1.1, 12))}">${id}</div>`);
+  if (!leftUsed) add(`<div class="zone" style="${pct(...iso(3.0, 7.0, 70))}">โต๊ะว่าง<small>เปิดได้ในหลังบ้าน</small></div>`);
+  add(`<div class="zone" style="${pct(...iso(16.4, 4.9, 4))}">ทีมแมว</div>`);
+  for (const [id, s] of Object.entries(SEATS)) {
+    if (Number(id) > 4 && !SEATUSER[id]) continue;
+    add(`<div class="num" style="${pct(...iso(s.x + 0.9, s.y + 1.1, 12))}">${id}</div>`);
+  }
 }
 
-const SAY_MS = 10000;
-const said = {};   // seat -> { text, name, at }
 function renderBubbles() {
   ov.querySelectorAll(".bubble,.tbadge").forEach(b => b.remove());
-  // open tasks per desk: 📋 n stuck on the back of the monitor (red when something is overdue)
   for (const [id, c] of Object.entries(taskCountBySeat())) {
     const h = HEADS[id]; if (!h) continue;
     ov.insertAdjacentHTML("beforeend", `<div class="tbadge${c.late ? " late" : ""}" style="${pct(h.hx, h.hy + 38)}" title="งานค้าง ${c.n} งาน">📋${c.n}</div>`);
   }
-  for (const id of SEAT_ORDER) {
+  for (const id of DRAW_ORDER) {
     const h = HEADS[id]; if (!h) continue;
-    const m = assignments[id];
-    const say = said[id] && Date.now() - said[id].at < SAY_MS ? said[id] : null;
-    const away = STATUSES[statusKey(id, "")];
+    const u = SEATUSER[id];
+    const say = u && said[u.username] && Date.now() - said[u.username].at < SAY_MS ? said[u.username] : null;
+    const away = u && STATUSES[u.username];
     const b = document.createElement("div");
-    const off = !m || !m.online;
-    b.className = "bubble" + (say ? " say" : away ? " away" : off ? " off" : "") + (!say && !away && m && m.online && m.cpu >= 85 ? " hot" : "") + (m && m.hostname === selected ? " sel" : "");
+    b.className = "bubble" + (say ? " say" : away ? " away" : !u || !u.online ? " off" : "");
     b.style.cssText = pct(h.hx, h.hy - 40);
-    b.innerHTML = say
-      ? `<b>${id}</b>💬 ${esc(say.text)}`
-      : away
-      ? `<b>${id}</b>${esc(STATUS_LABELS[away.status] || "ไม่อยู่")} · ${awayFor(away)}`
-      : `<b>${id}</b>${m ? esc(m.hostname) + " · " : ""}${esc(doingText(m))}`;
-    b.title = say ? `${say.name}: ${say.text}` : b.textContent;
-    if (m) b.onclick = () => select(m.hostname);
+    b.innerHTML = !u ? `<b>${id}</b>โต๊ะว่าง`
+      : say ? `<b>${id}</b>💬 ${esc(say.text)}`
+      : away ? `<b>${id}</b>${esc(u.name)} · ${esc(STATUS_LABELS[away.status] || "ไม่อยู่")} · ${awayFor(away)}`
+      : `<b>${id}</b>${esc(u.name)} · ${u.online ? (u.visible ? "ออนไลน์" : "พักหน้าจอ 💤") : "ออฟไลน์"}`;
+    b.title = b.textContent;
     ov.appendChild(b);
   }
-  // cats in the meeting room: bubble only while they are talking
-  for (const gh of GUEST_HEADS) {
-    const say = said[gh.key];
+  for (const m of MEET_HEADS) {                    // meeting room: bubble only while talking
+    const say = said[m.username];
     if (!say || Date.now() - say.at >= SAY_MS) continue;
     const b = document.createElement("div");
     b.className = "bubble say";
-    b.style.cssText = pct(gh.hx, gh.hy - 28);
-    b.innerHTML = `<b>${esc(gh.name)}</b>${esc(say.text)}`;
-    b.title = `${gh.name}: ${say.text}`;
+    b.style.cssText = pct(m.hx, m.hy - 28);
+    b.innerHTML = `<b>${esc(m.name)}</b>${esc(say.text)}`;
     ov.appendChild(b);
   }
 }
 
 // =====================================================================
-//  Cards
+//  Sync with the server
 // =====================================================================
-const seatOf = host => Object.keys(assignments).find(k => assignments[k] && assignments[k].hostname === host);
-function card(m) {
-  const ramPct = m.ramTotalGB ? Math.round(m.ramUsedGB / m.ramTotalGB * 100) : 0;
-  const user = m.user ? esc(m.user.split("\\").pop()) : "ไม่มีคนล็อกอิน";
-  const seat = seatOf(m.hostname);
-  return `<div class="card ${m.online ? "" : "off"} ${m.hostname === selected ? "sel" : ""}" data-h="${esc(m.hostname)}">
-    <div class="top">
-      <div><span class="dot" style="background:${m.online ? "var(--ok)" : "var(--bad)"}"></span><span class="name">${esc(m.hostname)}</span>${seat ? `<span class="seat">โต๊ะ ${seat}</span>` : ""}</div>
-      <span class="row">${m.online ? "เปิดมา " + m.uptimeH + " ชม." : "ดับ " + (m.agoSec ?? "?") + " วิ"}</span>
-    </div>
-    <div class="user">👤 ${user}</div>
-    <div class="doing"><small>กำลังทำ</small>${esc(doingText(m))}</div>
-    <div class="row"><span>CPU</span><span>${m.cpu ?? 0}%</span></div>
-    <div class="bar"><i style="width:${m.cpu ?? 0}%;background:${color(m.cpu)}"></i></div>
-    <div class="row"><span>RAM</span><span>${m.ramUsedGB ?? 0} / ${m.ramTotalGB ?? 0} GB</span></div>
-    <div class="bar"><i style="width:${ramPct}%;background:${color(ramPct)}"></i></div>
-    ${m.online && m.apps?.length ? `<div class="apphead">แอปที่เปิดอยู่</div><div class="apps">${m.apps.map(a =>
-        `<span class="app${a.cpu >= 1 ? " on" : ""}" title="${esc(a.name)} · ${a.memMB ?? 0} MB">${esc(appLabel(a))}${a.cpu >= 1 ? ` <b>${a.cpu}%</b>` : ""}</span>`).join("")}</div>` : ""}
-    ${m.online && m.topProcs?.length ? `<div class="apphead">ใช้ CPU มากสุด</div><ul>${m.topProcs.slice(0, 3).map(p => `<li>${esc(p.name)} — ${p.cpu}%</li>`).join("")}</ul>` : ""}
-  </div>`;
+let syncing = null;
+async function sync() {
+  while (syncing) await syncing;
+  syncing = syncOnce();
+  try { await syncing; } finally { syncing = null; }
 }
-function renderCards() {
-  const grid = document.getElementById("grid");
-  const list = [...machines].sort((a, b) => (seatOf(a.hostname) || "9").localeCompare(seatOf(b.hostname) || "9"));
-  grid.innerHTML = list.map(card).join("");
-  grid.querySelectorAll(".card").forEach(c => c.onclick = () => select(c.dataset.h));
-  const hint = document.getElementById("hint");
-  if (!machines.length) {
-    hint.hidden = false; hint.innerHTML = "ยังไม่มีเครื่องส่งข้อมูลเข้ามา ติดตั้ง agent ที่คอมก่อนนะ · ดูตัวอย่างได้ที่ <a href='?demo' style='color:#f3b6c8'>?demo</a>";
-  } else hint.hidden = true;
-}
-function select(h) { selected = selected === h ? null : h; renderBubbles(); renderCards(); }
-
-async function refresh() {
+async function syncOnce() {
   try {
-    await load();
-    assignments = seatAssignments();
-    const on = machines.filter(m => m.online).length;
-    document.getElementById("sum").textContent = `ออนไลน์ ${on} / ${machines.length} เครื่อง · อัปเดต ${new Date().toLocaleTimeString("th-TH")}`;
-    renderBubbles(); renderCards();
+    const r = await fetch("/api/sync?" + new URLSearchParams({ since: lastId, visible: document.hidden ? "0" : "1" }));
+    if (r.status === 401) return location.reload();
+    if (!r.ok) throw new Error();
+    const j = await r.json();
+    ME = j.me; USERS = j.users; TASKS = j.tasks; TODAY = j.today;
+    BYNAME = Object.fromEntries(USERS.map(u => [u.username, u]));
+    SEATUSER = {}; for (const u of USERS) if (u.seat) SEATUSER[u.seat] = u;
+    STATUSES = Object.fromEntries(j.statuses.map(s => [s.user, s]));
+    clockSkew = Date.now() - j.now;
+    for (const m of j.messages) lastId = Math.max(lastId, m.id);
+    const nowLeft = Object.keys(SEATUSER).some(s => Number(s) > 4);
+    if (nowLeft !== leftUsed || firstLoad) { leftUsed = nowLeft; layoutLabels(); }
+    addMessages(j.messages);
+    firstLoad = false;
+    document.getElementById("netState").textContent = "";
+    renderHeader(); renderOnline(); renderStatusBar(); renderTasks(); renderBubbles();
   } catch {
-    document.getElementById("sum").textContent = "ต่อเซิร์ฟเวอร์ไม่ได้";
+    document.getElementById("netState").textContent = "ต่อเซิร์ฟเวอร์ไม่ได้";
+  }
+}
+
+function renderHeader() {
+  const on = USERS.filter(u => u.online).length;
+  document.getElementById("sum").textContent = `ออนไลน์ ${on} / ${USERS.length} คน`;
+  const acc = document.getElementById("account");
+  const html = `<img src="${icon(ME)}" alt=""><b>${esc(ME.name)}</b>${ME.seat ? ` · โต๊ะ ${ME.seat}` : ""} · <span class="pts">⭐ ${ME.points}</span>
+    ${ME.role === "admin" ? `<a href="/admin">⚙️ หลังบ้าน</a>` : ""}<button id="pwBtn">🔑 เปลี่ยนรหัส</button><a href="/logout">ออกจากระบบ</a>`;
+  if (acc.dataset.html !== html) {
+    acc.innerHTML = html; acc.dataset.html = html;
+    document.getElementById("pwBtn").onclick = () => { document.getElementById("pwErr").textContent = ""; document.getElementById("pwForm").reset(); document.getElementById("pwDlg").showModal(); };
   }
 }
 
 // =====================================================================
-//  Team chat
+//  Chat
 // =====================================================================
-// Your desk is locked to the machine you open the page on. The desktop shortcut made by the
-// agent installer opens "?pc=HOST&k=KEY"; we keep that in localStorage and remove it from the URL.
-(() => {
-  const qs = new URLSearchParams(location.search);
-  if (qs.get("pc") && qs.get("k")) {
-    localStorage.setItem("om-dev", JSON.stringify({ pc: qs.get("pc"), k: qs.get("k") }));
-    qs.delete("pc"); qs.delete("k");
-    history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : ""));
-  }
-})();
-let dev = null, mySeat = "", devUser = "", devBad = "", myLogin = "";
-try { dev = JSON.parse(localStorage.getItem("om-dev") || "null"); } catch {}
-// asks the server who we are: the web login (LOGIN_SEATS gives it a desk) and/or this PC's shortcut key
-async function whoami() {
-  try {
-    const r = await fetch("/api/whoami?" + new URLSearchParams(dev || {})).then(r => r.json());
-    myLogin = r.login || "";
-    mySeat = r.seat || "";
-    if (dev) {
-      if (r.ok) { dev.pc = r.pc; devUser = (r.user || "").split("\\").pop(); }
-      else { devBad = dev.pc; dev = null; localStorage.removeItem("om-dev"); }
-    }
-  } catch {}
-}
-const devParams = () => dev ? { pc: dev.pc, k: dev.k } : {};
-
-let me = null;   // { name }
-try { me = JSON.parse(localStorage.getItem("om-me") || "null"); } catch {}
-let lastId = 0, firstLoad = true, chatOk = true;
 const msgsEl = document.getElementById("msgs");
-const fmtTime = t => new Date(t).toLocaleTimeString("th-TH", { hour:"2-digit", minute:"2-digit" });
-
-function renderCompose(err = "") {
-  const box = document.getElementById("compose");
-  const where = myLogin
-    ? `เข้าระบบเป็น <b>${esc(myLogin)}</b> · ${mySeat ? `โต๊ะ ${mySeat}` : "ยังไม่มีโต๊ะประจำ"}`
-    : dev
-    ? (mySeat ? `เครื่องนี้คือ <b>${esc(dev.pc)}</b> · โต๊ะ ${mySeat}` : `เครื่องนี้คือ <b>${esc(dev.pc)}</b> · ยังไม่มีโต๊ะประจำ`)
-    : devBad
-    ? `<span class="err">ทางลัดของ <b>${esc(devBad)}</b> ใช้ไม่ได้ (Token ไม่ตรงกับ AGENT_TOKEN บน Railway) ให้รัน shortcut.ps1 ใหม่ด้วย Token ที่ถูกต้อง</span> · ตอนนี้เข้าแบบแขก`
-    : `เข้าแบบแขก · ถ้าจะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด <b>Office Monitor</b> บนเดสก์ท็อปของเครื่องนั้น (ต้องเป็นเบราว์เซอร์เดียวกับที่ใช้แชท)`;
-  if (!me) {
-    box.innerHTML = `
-      <div class="whoami" style="align-items:flex-start">${CATS[mySeat] ? `<img src="${catIcon(mySeat)}" style="width:40px;height:40px;image-rendering:pixelated">` : ""}<span>${where}</span></div>
-      <div class="r"><input type="text" id="myName" maxlength="30" placeholder="ชื่อของคุณ" value="${esc(devUser || myLogin)}"><button id="joinBtn">เข้าแชท</button></div>
-      ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
-    const join = () => {
-      const name = document.getElementById("myName").value.trim();
-      if (!name) return renderCompose("ใส่ชื่อก่อนนะ");
-      me = { name };
-      localStorage.setItem("om-me", JSON.stringify(me));
-      renderCompose(); pollChat();
-    };
-    document.getElementById("joinBtn").onclick = join;
-    document.getElementById("myName").onkeydown = e => { if (e.key === "Enter") join(); };
-    return;
-  }
-  box.innerHTML = `
-    <div class="whoami">${avatar(mySeat, "", me.name)} คุยในชื่อ <b>${esc(me.name)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : myLogin ? ` · บัญชี ${esc(myLogin)}` : dev ? ` · ${esc(dev.pc)}` : " · แขก"} · <a id="changeMe">เปลี่ยนชื่อ</a></div>
-    ${!dev && !myLogin ? `<div class="whoami">${devBad ? `<span class="err">ทางลัดของ ${esc(devBad)} ใช้ไม่ได้ (Token ไม่ตรง) ให้รัน shortcut.ps1 ใหม่</span>` : `เป็นแขกอยู่ · จะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด Office Monitor บนเดสก์ท็อป`}</div>` : ""}
-    <div class="stbar" id="stbar"></div>
-    <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button id="sendBtn">ส่ง</button></div>
-    ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
-  box.querySelector(".whoami img, .whoami .ph")?.setAttribute("style", "width:22px;height:22px;image-rendering:pixelated");
-  document.getElementById("changeMe").onclick = () => { me = null; localStorage.removeItem("om-me"); renderCompose(); };
-  renderStatusBar();
-  const input = document.getElementById("msgIn");
-  input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } };
-  document.getElementById("sendBtn").onclick = sendMsg;
-}
-
-// status buttons: 🍚 / 📞 / 🚗 / 🏠 and ✅ back at desk
-function renderStatusBar() {
-  const bar = document.getElementById("stbar");
-  if (!bar || !me) return;
-  const cur = (STATUSES[statusKey(mySeat, me.name)] || {}).status || "";
-  const btn = (st, label) => `<button data-st="${st}" class="${cur === st ? "on" : ""}">${label}</button>`;
-  bar.innerHTML = btn("", "✅ อยู่โต๊ะ") + Object.entries(STATUS_LABELS).map(([k, v]) => btn(k, v)).join("");
-  bar.querySelectorAll("button").forEach(b => b.onclick = () => setStatus(b.dataset.st));
-}
-async function setStatus(status) {
-  if (!me) return;
-  try {
-    const r = await fetch("/api/status", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name: me.name, status, ...devParams() }) });
-    if (!r.ok) throw new Error();
-  } catch { document.getElementById("chatState").textContent = "ตั้งสถานะไม่สำเร็จ"; }
-  await pollChat();
-}
-
-async function sendMsg() {
-  const input = document.getElementById("msgIn"), btn = document.getElementById("sendBtn");
-  const text = input.value.trim();
-  if (!text || !me || btn.disabled) return;     // ignore a second Enter while sending
-  btn.disabled = true;
-  try {
-    const r = await fetch("/api/chat", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name: me.name, text, ...devParams() }) });
-    if (!r.ok) throw new Error();
-    input.value = "";
-    await pollChat();
-  } catch {
-    renderCompose("ส่งไม่สำเร็จ ลองใหม่อีกครั้ง");
-    document.getElementById("msgIn").value = text;
-  }
-  btn.disabled = false;
-  document.getElementById("msgIn")?.focus();
-}
-
 const seenIds = new Set();
 function addMessages(list) {
-  list = list.filter(m => !seenIds.has(m.id));      // never show the same message twice
+  list = list.filter(m => !seenIds.has(m.id));
   list.forEach(m => seenIds.add(m.id));
   if (!list.length) return;
   const nearBottom = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 60;
   msgsEl.querySelector(".none")?.remove();
   for (const m of list) {
-    const mine = me && m.name === me.name;
-    if (m.sys) {                                     // status change line
-      msgsEl.insertAdjacentHTML("beforeend", `<div class="sysmsg"><b>${esc(m.name)}</b>${m.seat ? ` (โต๊ะ ${m.seat})` : ""} · ${esc(m.text)} · ${fmtTime(m.t)}</div>`);
+    const u = who(m.user || m.name);
+    if (m.sys) {
+      msgsEl.insertAdjacentHTML("beforeend", `<div class="sysmsg"><b>${esc(u.name)}</b>${u.seat ? ` (โต๊ะ ${u.seat})` : ""} · ${esc(m.text)} · ${fmtTime(m.t)}</div>`);
       continue;
     }
+    const mine = ME && m.user === ME.username;
     msgsEl.insertAdjacentHTML("beforeend", `
       <div class="msg ${mine ? "mine" : ""}">
-        <div class="av"><img src="${catIcon(m.seat, m.name)}" style="width:36px;height:36px" alt=""></div>
+        <img class="av" src="${icon(u)}" alt="">
         <div class="body">
-          <div class="meta"><b>${esc(m.name)}</b>${m.seat ? `โต๊ะ ${m.seat} · ` : ""}${fmtTime(m.t)}</div>
+          <div class="meta"><b>${esc(u.name)}</b>${u.seat ? `โต๊ะ ${u.seat} · ` : ""}${fmtTime(m.t)}</div>
           <div class="text">${esc(m.text)}</div>
         </div>
       </div>`);
-    if (!firstLoad && !m.sys) said[m.seat || "g:" + m.name] = { text: m.text, name: m.name, at: Date.now() };
+    if (!firstLoad && m.user) said[m.user] = { text: m.text, at: Date.now() };
   }
   if (nearBottom || firstLoad) msgsEl.scrollTop = msgsEl.scrollHeight;
 }
 
-function renderOnline(list) {
+function renderOnline() {
+  const list = USERS.filter(u => u.online);
+  const html = list.length ? list.map(u => {
+    const st = STATUSES[u.username];
+    return `<span class="chip"${st ? ` title="${esc(STATUS_LABELS[st.status])} · ${awayFor(st)}"` : ""}><img src="${icon(u)}" alt=""><i${st ? ' style="background:var(--warn)"' : !u.visible ? ' style="background:#8a7f88"' : ""}></i>${esc(u.name)}${u.seat ? ` · โต๊ะ ${u.seat}` : ""}${st ? ` ${STATUS_ICON[st.status]}` : ""}</span>`;
+  }).join("") : `<span style="color:var(--dim)">ยังไม่มีใครออนไลน์</span>`;
   const el = document.getElementById("online");
-  el.innerHTML = list.length
-    ? list.map(v => {
-        const st = STATUSES[statusKey(v.seat, v.name)];
-        return `<span class="chip"${st ? ` title="${esc(STATUS_LABELS[st.status])} · ${awayFor(st)}"` : ""}>${avatar(v.seat, "", v.name)}<i${st ? ' style="background:var(--warn)"' : ""}></i>${esc(v.name)}${v.seat ? ` · โต๊ะ ${v.seat}` : ""}${st ? ` ${STATUS_ICON[st.status]}` : ""}</span>`;
-      }).join("")
-    : `<span style="color:var(--dim)">ยังไม่มีใครออนไลน์ในแชท</span>`;
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 
-let polling = null;
-// one request at a time; callers that arrive mid-request wait for it and then poll again
-async function pollChat() {
-  while (polling) await polling;
-  polling = pollOnce();
-  try { await polling; } finally { polling = null; }
-}
-async function pollOnce() {
-  try {
-    const q = new URLSearchParams({ since: lastId, ...devParams() });
-    if (me) q.set("name", me.name);
-    const r = await fetch("/api/chat?" + q).then(r => { if (!r.ok) throw new Error(); return r.json(); });
-    STATUSES = Object.fromEntries((r.statuses || []).map(s => [s.key, s]));
-    if (r.now) clockSkew = Date.now() - r.now;
-    renderStatusBar();
-    addMessages(r.messages);
-    for (const m of r.messages) lastId = Math.max(lastId, m.id);
-    renderOnline(r.online);
-    ONLINE = r.online;
-    render();
-    firstLoad = false;
-    if (!chatOk) { chatOk = true; document.getElementById("chatState").textContent = ""; }
-    renderBubbles();
-  } catch {
-    chatOk = false;
-    document.getElementById("chatState").textContent = "ต่อแชทไม่ได้";
-  }
+function renderStatusBar() {
+  const cur = (STATUSES[ME.username] || {}).status || "";
+  const bar = document.getElementById("stbar");
+  if (bar.dataset.cur === cur) return;
+  bar.dataset.cur = cur;
+  const btn = (st, label) => `<button data-st="${st}" class="${cur === st ? "on" : ""}">${label}</button>`;
+  bar.innerHTML = btn("", "✅ อยู่โต๊ะ") + Object.entries(STATUS_LABELS).map(([k, v]) => btn(k, v)).join("");
+  bar.querySelectorAll("button").forEach(b => b.onclick = () => post("/api/status", { status: b.dataset.st }).then(sync, e => alert(e.message)));
 }
 
+async function post(path, body) {
+  const r = await fetch(path, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) location.reload();
+  if (!r.ok) throw new Error(j.error || "ไม่สำเร็จ");
+  return j;
+}
+
+const msgIn = document.getElementById("msgIn"), sendBtn = document.getElementById("sendBtn");
+async function sendMsg() {
+  const text = msgIn.value.trim();
+  if (!text || sendBtn.disabled) return;
+  sendBtn.disabled = true;
+  try { await post("/api/chat", { text }); msgIn.value = ""; await sync(); }
+  catch (e) { alert("ส่งไม่สำเร็จ: " + e.message); }
+  sendBtn.disabled = false; msgIn.focus();
+}
+msgIn.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } };
+sendBtn.onclick = sendMsg;
+
 // =====================================================================
-document.getElementById("demoTag").hidden = !DEMO;
-fit();
-window.addEventListener("resize", () => { fit(); render(); renderBubbles(); });
-render();
-refresh();
+//  Task board: admins assign, the assignee accepts and submits, the admin closes or sends back
 // =====================================================================
-//  Task board (📋 งาน): yuyu (TASK_ADMINS) assigns, the assignee accepts and submits,
-//  the assigner checks and closes or sends it back.
-// =====================================================================
-const TASK_STATUS = { new:"🆕 ใหม่", doing:"🔨 กำลังทำ", review:"📤 รอตรวจ", done:"✅ ปิดแล้ว" };
-let T = { tasks: [], me: "", admin: false, people: [], today: "" };
-let tFilter = null, tOpen = null, tShowDone = false, tLoaded = false;
+let tFilter = null, tOpen = null, tShowDone = false;
 const tView = document.getElementById("taskView"), cView = document.getElementById("chatView");
-const thaiDateShort = d => { try { return new Date(d + "T00:00:00+07:00").toLocaleDateString("th-TH", { day:"numeric", month:"short", timeZone:"Asia/Bangkok" }); } catch { return d; } };
-const seatOfLogin = l => (T.people.find(p => p.login === l) || {}).seat || "";
-const isLate = t => t.due && t.status !== "done" && t.due < T.today;
+const isLate = t => t.due && t.status !== "done" && t.due < TODAY;
+const isAdmin = () => ME && ME.role === "admin";
 
 function taskCountBySeat() {
   const out = {};
-  for (const t of T.tasks) {
+  for (const t of TASKS) {
     if (t.status === "done") continue;
-    const s = seatOfLogin(t.assignee); if (!s) continue;
+    const s = who(t.assignee).seat; if (!s) continue;
     out[s] = out[s] || { n: 0, late: false };
     out[s].n++; if (isLate(t)) out[s].late = true;
   }
@@ -1001,88 +614,69 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
   const tasksTab = b.dataset.tab === "tasks";
   tView.hidden = !tasksTab; cView.hidden = tasksTab;
-  if (tasksTab) loadTasks();
+  document.getElementById("tlist").dataset.html = "";
+  renderTasks();
 });
 
-async function loadTasks() {
-  try {
-    const r = await fetch("/api/tasks");
-    if (!r.ok) throw new Error();
-    T = await r.json();
-    if (!tFilter) tFilter = T.admin ? "given" : "mine";
-    tLoaded = true;
-  } catch {}
-  renderTasks(); renderBubbles();
-}
-
 function renderTasks() {
-  // badge on the tab: my open tasks (+ tasks waiting for my review)
-  const todo = T.tasks.filter(t => (t.assignee === T.me && (t.status === "new" || t.status === "doing")) || (T.admin && t.by === T.me && t.status === "review")).length;
+  if (!ME) return;
+  if (!tFilter) tFilter = isAdmin() ? "given" : "mine";
+  const todo = TASKS.filter(t => (t.assignee === ME.username && (t.status === "new" || t.status === "doing")) || (isAdmin() && t.by === ME.username && t.status === "review")).length;
   const badge = document.getElementById("taskBadge");
   badge.hidden = !todo; badge.textContent = todo;
+  if (tView.hidden) return;
 
-  const list = document.getElementById("tlist");
-  if (!tLoaded) { list.innerHTML = `<div class="none">โหลดงานไม่ได้</div>`; return; }
-  if (!T.me) { list.innerHTML = `<div class="none">ต้อง login ด้วยบัญชีของตัวเองถึงจะใช้บอร์ดงานได้</div>`; return; }
-
-  const filters = [["mine", "งานของฉัน"], ...(T.admin ? [["given", "ที่ฉันสั่ง"]] : []), ["all", "ทั้งหมด"]];
+  const filters = [["mine", "งานของฉัน"], ...(isAdmin() ? [["given", "ที่ฉันสั่ง"]] : []), ["all", "ทั้งหมด"]];
   const fEl = document.getElementById("tFilters");
   fEl.innerHTML = filters.map(([k, v]) => `<button data-f="${k}" class="${tFilter === k ? "on" : ""}">${v}</button>`).join("")
     + `<button data-f="done" class="${tShowDone ? "on" : ""}">${tShowDone ? "ซ่อน" : "แสดง"}งานที่ปิดแล้ว</button>`;
-  fEl.querySelectorAll("button").forEach(b => b.onclick = () => {
-    if (b.dataset.f === "done") tShowDone = !tShowDone; else tFilter = b.dataset.f;
-    renderTasks();
-  });
-  document.getElementById("newTaskBtn").hidden = !T.admin;
+  fEl.querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.f === "done") tShowDone = !tShowDone; else tFilter = b.dataset.f; document.getElementById("tlist").dataset.html = ""; renderTasks(); });
+  document.getElementById("newTaskBtn").hidden = !isAdmin();
 
-  // keep a half-typed comment, its focus and the scroll position across refreshes
+  const list = document.getElementById("tlist");
+  const order = { review:0, new:1, doing:2, done:3 };
+  const shown = TASKS
+    .filter(t => tFilter === "mine" ? t.assignee === ME.username : tFilter === "given" ? t.by === ME.username : true)
+    .filter(t => tShowDone || t.status !== "done")
+    .sort((a, b) => order[a.status] - order[b.status] || (b.priority === "urgent") - (a.priority === "urgent")
+                   || (a.due || "9999").localeCompare(b.due || "9999") || b.created - a.created);
+  const html = shown.length ? shown.map(taskCard).join("") : `<div class="none">${tFilter === "mine" ? "ยังไม่มีงานที่ได้รับ 🎉" : "ยังไม่มีงาน"}</div>`;
+  if (list.dataset.html === html) return;          // nothing changed: keep typing, focus and scroll as they are
   const oldBox = list.querySelector(".task textarea");
   const keep = oldBox && { id: oldBox.closest(".task").dataset.id, v: oldBox.value, f: document.activeElement === oldBox };
   const scroll = list.scrollTop;
-
-  const order = { review:0, new:1, doing:2, done:3 };
-  const shown = T.tasks
-    .filter(t => tFilter === "mine" ? t.assignee === T.me : tFilter === "given" ? t.by === T.me : true)
-    .filter(t => tShowDone || t.status !== "done")
-    .sort((a, b) => order[a.status] - order[b.status] || (b.priority === "urgent") - (a.priority === "urgent")
-                   || (a.due || "9999") .localeCompare(b.due || "9999") || b.created - a.created);
-  list.innerHTML = shown.length ? shown.map(taskCard).join("")
-    : `<div class="none">${tFilter === "mine" ? "ยังไม่มีงานที่ได้รับ 🎉" : "ยังไม่มีงาน"}</div>`;
+  list.innerHTML = html; list.dataset.html = html;
   list.scrollTop = scroll;
   if (keep) {
     const box = list.querySelector(`.task[data-id="${keep.id}"] textarea`);
     if (box) { box.value = keep.v; if (keep.f) { box.focus(); box.selectionStart = box.selectionEnd = box.value.length; } }
   }
-
-  list.querySelectorAll(".task .head").forEach(h => h.onclick = () => {
-    const id = Number(h.parentElement.dataset.id);
-    tOpen = tOpen === id ? null : id; renderTasks();
-  });
+  list.querySelectorAll(".task .head").forEach(h => h.onclick = () => { const id = Number(h.parentElement.dataset.id); tOpen = tOpen === id ? null : id; renderTasks(); });
   list.querySelectorAll(".task button[data-act]").forEach(b => b.onclick = () => taskAction(Number(b.closest(".task").dataset.id), b.dataset.act));
 }
 
 function taskCard(t) {
-  const late = isLate(t), open = tOpen === t.id, mine = t.assignee === T.me;
+  const late = isLate(t), open = tOpen === t.id, mine = t.assignee === ME.username, a = who(t.assignee);
   const acts = [];
   if (mine && t.status === "new") acts.push(["accept", "🔨 รับงาน", "main"]);
   if (mine && (t.status === "new" || t.status === "doing")) acts.push(["submit", "📤 ส่งงาน (เสร็จแล้ว)", t.status === "doing" ? "main" : ""]);
-  if (T.admin && t.status === "review") acts.push(["close", "✅ ตรวจผ่าน ปิดงาน", "main"], ["sendback", "↩️ ส่งกลับแก้", "warn"]);
-  if (T.admin && (t.status === "new" || t.status === "doing")) acts.push(["close", "✅ ปิดงาน", ""]);
-  if (T.admin && t.status === "done") acts.push(["reopen", "🔁 เปิดใหม่", ""]);
-  if (T.admin) acts.push(["delete", "🗑 ลบ", "danger"]);
-  const canTalk = T.admin || mine;
+  if (isAdmin() && t.status === "review") acts.push(["close", `✅ ตรวจผ่าน ปิดงาน (+${TASK_POINTS[t.priority]})`, "main"], ["sendback", "↩️ ส่งกลับแก้", "warn"]);
+  if (isAdmin() && (t.status === "new" || t.status === "doing")) acts.push(["close", "✅ ปิดงาน", ""]);
+  if (isAdmin() && t.status === "done") acts.push(["reopen", "🔁 เปิดใหม่", ""]);
+  if (isAdmin()) acts.push(["delete", "🗑 ลบ", "danger"]);
+  const canTalk = isAdmin() || mine;
   return `<div class="task st-${t.status}${late ? " late" : ""}" data-id="${t.id}">
     <div class="head">
       <div class="r1">${t.priority === "urgent" ? `<span class="pri">🔥 ด่วน</span>` : ""}<span class="ttl">${esc(t.title)}</span><span class="tst st-${t.status}">${TASK_STATUS[t.status]}</span></div>
-      <div class="r2"><img src="${catIcon(seatOfLogin(t.assignee), t.assignee)}" alt=""><b>${esc(t.assignee)}</b> · สั่งโดย ${esc(t.by)}
+      <div class="r2"><img src="${icon(a)}" alt=""><b>${esc(a.name)}</b> · สั่งโดย ${esc(who(t.by).name)}
         ${t.due ? ` · <span class="${late ? "late-txt" : ""}">ส่ง ${thaiDateShort(t.due)}${late ? " (เลยกำหนด)" : ""}</span>` : ""}
-        ${t.comments.length ? ` · 💬 ${t.comments.length}` : ""}</div>
+        · ⭐${t.status === "done" ? (t.awarded || 0) : TASK_POINTS[t.priority]}${t.comments.length ? ` · 💬 ${t.comments.length}` : ""}</div>
     </div>
     ${open ? `<div class="body">
       ${t.desc ? `<div class="desc">${esc(t.desc)}</div>` : ""}
-      ${t.comments.map(c => `<div class="cm"><b>${esc(c.by)}</b>${esc(c.text)}<span>${fmtTime(c.t)}</span></div>`).join("")}
+      ${t.comments.map(c => `<div class="cm"><b>${esc(who(c.by).name)}</b>${esc(c.text)}<span>${fmtTime(c.t)}</span></div>`).join("")}
       ${canTalk ? `<textarea rows="2" maxlength="1000" placeholder="คอมเมนต์ / หมายเหตุ (ใส่แล้วกดปุ่มด้านล่าง)"></textarea>` : ""}
-      <div class="acts">${acts.map(([a, l, c]) => `<button data-act="${a}" class="${c}">${l}</button>`).join("")}${canTalk ? `<button data-act="comment">💬 คอมเมนต์</button>` : ""}</div>
+      <div class="acts">${acts.map(([x, l, c]) => `<button data-act="${x}" class="${c}">${l}</button>`).join("")}${canTalk ? `<button data-act="comment">💬 คอมเมนต์</button>` : ""}</div>
     </div>` : ""}
   </div>`;
 }
@@ -1092,21 +686,19 @@ async function taskAction(id, act) {
   const text = box ? box.value.trim() : "";
   if (act === "delete" && !confirm("ลบงานนี้ทิ้งเลยใช่ไหม?")) return;
   if (act === "comment" && !text) return box && box.focus();
-  try {
-    const r = await fetch(`/api/tasks/${id}/${act}`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ text }) });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "error");
-  } catch (e) { alert("ทำไม่สำเร็จ: " + e.message); }
-  await loadTasks(); pollChat();
+  try { await post(`/api/tasks/${id}/${act}`, { text }); if (box) box.value = ""; }
+  catch (e) { alert("ทำไม่สำเร็จ: " + e.message); }
+  document.getElementById("tlist").dataset.html = "";
+  await sync();
 }
 
-// new task form (only for TASK_ADMINS)
 const tForm = document.getElementById("newTask");
 document.getElementById("newTaskBtn").onclick = () => {
   tForm.hidden = !tForm.hidden;
   if (!tForm.hidden) {
-    tForm.assignee.innerHTML = `<option value="">— สั่งให้ใคร —</option>` + T.people
-      .map(p => `<option value="${esc(p.login)}">${esc(p.login)}${p.seat ? ` (โต๊ะ ${p.seat})` : ""}</option>`).join("");
-    tForm.due.min = T.today;
+    tForm.assignee.innerHTML = `<option value="">— สั่งให้ใคร —</option>` + USERS
+      .map(u => `<option value="${esc(u.username)}">${esc(u.name)}${u.seat ? ` (โต๊ะ ${u.seat})` : ""}</option>`).join("");
+    tForm.due.min = TODAY;
     tForm.title.focus();
   }
 };
@@ -1115,35 +707,33 @@ tForm.onsubmit = async e => {
   e.preventDefault();
   const err = document.getElementById("tErr"); err.textContent = "";
   if (!tForm.assignee.value) { err.textContent = "เลือกคนรับงานก่อน"; return; }
-  const body = { title: tForm.title.value, assignee: tForm.assignee.value, priority: tForm.priority.value, due: tForm.due.value, desc: tForm.desc.value };
   try {
-    const r = await fetch("/api/tasks", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "error");
+    await post("/api/tasks", { title: tForm.title.value, assignee: tForm.assignee.value, priority: tForm.priority.value, due: tForm.due.value, desc: tForm.desc.value });
     tForm.reset(); tForm.hidden = true; tFilter = "given";
-  } catch (e2) { err.textContent = "สั่งงานไม่สำเร็จ: " + e2.message; return; }
-  await loadTasks(); pollChat();
+  } catch (x) { err.textContent = "สั่งงานไม่สำเร็จ: " + x.message; return; }
+  await sync();
 };
 
-function logout() {
-  localStorage.removeItem("om-me");      // chat name; the PC's shortcut key (om-dev) stays
-  location.href = "/logout?t=" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
+// =====================================================================
+//  Change password
+// =====================================================================
+const pwDlg = document.getElementById("pwDlg");
+document.getElementById("pwCancel").onclick = () => pwDlg.close();
+document.getElementById("pwForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, err = document.getElementById("pwErr");
+  if (f.password.value !== f.again.value) { err.textContent = "รหัสผ่านใหม่สองช่องไม่ตรงกัน"; return; }
+  try { await post("/api/me/password", { old: f.old.value, password: f.password.value }); pwDlg.close(); alert("เปลี่ยนรหัสผ่านแล้ว"); }
+  catch (x) { err.textContent = x.message; }
+};
 
-whoami().then(() => {
-  if (myLogin) {
-    const acc = document.getElementById("account");
-    acc.innerHTML = `👤 <b>${esc(myLogin)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : ""} <button id="logoutBtn">ออกจากระบบ</button>`;
-    acc.hidden = false;
-    document.getElementById("logoutBtn").onclick = logout;
-  }
-  // logged-in people join the chat straight away under their login name
-  if (!me && myLogin) { me = { name: myLogin }; localStorage.setItem("om-me", JSON.stringify(me)); }
-  renderCompose(); pollChat();
-});
-setInterval(refresh, DEMO ? 2000 : 5000);
-setInterval(pollChat, 2000);
-loadTasks();
-setInterval(loadTasks, 5000);
+// =====================================================================
+fit();
+window.addEventListener("resize", () => { fit(); render(); renderBubbles(); });
+document.addEventListener("visibilitychange", sync);
+render();
+sync();
+setInterval(sync, 2000);
 setInterval(render, 150);
 </script>
 </body>
