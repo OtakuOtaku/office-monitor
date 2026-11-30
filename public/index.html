@@ -151,6 +151,19 @@ const CATS = {
   "4": { fur:"#8f9299", line:"#4b4e55", ear:"#c49a9a", eye:"#a9cde8", muzzle:"#dcd8d3", stripes:"#6a6d74", grumpy:true, whisk:"#d4d4d4" }, // grumpy grey
 };
 
+// guests (people chatting without a desk) get one of these, picked from their name
+const GUEST_LOOKS = [
+  { fur:"#f3e3c8", line:"#a88a5c", ear:"#f2b3a8", eye:"#3b6fb6", muzzle:"#fffaf0", blush:"#f5b5a0" },                  // cream
+  { fur:"#a8784f", line:"#5a3a22", ear:"#e8a99a", eye:"#8fbf4a", muzzle:"#e9d6c0", stripes:"#7a5233" },               // brown tabby
+  { fur:"#b7c3d6", line:"#5d6b82", ear:"#e8b0bf", eye:"#e0a92e", fluffy:true, whisk:"#ffffff" },                      // blue-grey
+  { fur:"#2b2b30", line:"#0e0e10", ear:"#c77a8a", eye:"#f0c63a", whisk:"#cfcfcf" },                                   // black
+  { fur:"#d9c9e8", line:"#8a73a6", ear:"#f2b0c8", eye:"#7a4fb0", blush:"#f0a8c8", fluffy:true },                      // lilac
+];
+const nameHash = s => [...String(s)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7);
+const lookFor = (seat, name) => CATS[seat] || GUEST_LOOKS[nameHash(name) % GUEST_LOOKS.length];
+let GUESTS = [];          // names of online guests (from chat presence)
+let GUEST_HEADS = [];     // [{ name, hx, hy }]
+
 const DEMO = new URLSearchParams(location.search).has("demo");
 let seatMap = {};      // seat -> HOSTNAME (from /api/config)
 let machines = [];     // from API
@@ -293,10 +306,18 @@ function drawShell() {
 
 function meetingRoom() {
   floorQuad(0, 0, 5.6, 3.6, "#e4e8f2");
-  cube(1.2, 1.1, 3.2, 1.4, 26, 0, "#ead3b9");
-  for (const x of [1.4, 2.5, 3.6]) { cube(x, 0.45, 0.5, 0.45, 16, 0, "#9a8fb5"); }
   cube(0.5, 0.2, 0.25, 3.0, 70, 0, "#ffffff");                   // whiteboard on the side
-  for (const x of [1.4, 2.5, 3.6]) { cube(x, 2.75, 0.5, 0.45, 16, 0, "#9a8fb5"); }
+  // online guests sit here: back row first (behind the table), then the front row
+  GUEST_HEADS = [];
+  const guestAt = (i, cx, cy) => {
+    const name = GUESTS[i]; if (!name) return;
+    const [hx, hy] = iso(cx, cy, 44);
+    GUEST_HEADS.push({ name, hx, hy });
+    withPen(g, hx * K, hy * K, 1.3 * K, () => drawCat(lookFor("", name), 0, 0, "work"));
+  };
+  [1.4, 2.5, 3.6].forEach((x, i) => { cube(x, 0.45, 0.5, 0.45, 16, 0, "#9a8fb5"); guestAt(i, x + 0.25, 0.67); });
+  cube(1.2, 1.1, 3.2, 1.4, 26, 0, "#ead3b9");
+  [1.4, 2.5, 3.6].forEach((x, i) => { cube(x, 2.75, 0.5, 0.45, 16, 0, "#9a8fb5"); guestAt(i + 3, x + 0.25, 2.97); });
   // glass walls
   const glass = "rgba(190,225,245,.32)", frame = "#6d5a68";
   poly([iso(0, 3.6, 0), iso(5.6, 3.6, 0), iso(5.6, 3.6, 110), iso(0, 3.6, 110)], glass, frame, 1.5);
@@ -389,7 +410,7 @@ function withPen(ctx, ox, oy, s, fn) {
 
 // mood: "work" | "hot" | "sleep"
 function drawCat(id, cx, cy, mood) {
-  const c = CATS[id];
+  const c = typeof id === "object" ? id : CATS[id];
   const ink = "#2a2024";
   for (const s of [-1, 1]) {
     ear(cx + s * 10, cy - 18, cx + s * 14, cx + s * 2, cy - 4, c.line);
@@ -465,14 +486,14 @@ function drawZzz() {
 
 // small cat portraits for the chat (data URLs, cached)
 const ICONS = {};
-function catIcon(seat) {
-  if (!CATS[seat]) return "";
-  if (ICONS[seat]) return ICONS[seat];
+function catIcon(seat, name = "") {
+  const key = CATS[seat] ? seat : "g:" + name;
+  if (ICONS[key]) return ICONS[key];
   const c = document.createElement("canvas"); c.width = c.height = 88;
-  withPen(c.getContext("2d"), 44, 50, 2, () => drawCat(seat, 0, 0, "work"));
-  return ICONS[seat] = c.toDataURL();
+  withPen(c.getContext("2d"), 44, 50, 2, () => drawCat(lookFor(seat, name), 0, 0, "work"));
+  return ICONS[key] = c.toDataURL();
 }
-const avatar = (seat, cls = "") => CATS[seat] ? `<img class="${cls}" src="${catIcon(seat)}" alt="">` : `<span class="ph ${cls}">👤</span>`;
+const avatar = (seat, cls = "", name = "") => `<img class="${cls}" src="${catIcon(seat, name)}" alt="">`;
 
 // =====================================================================
 //  Scene
@@ -563,6 +584,17 @@ function renderBubbles() {
       : `<b>${id}</b>${m ? esc(m.hostname) + " · " : ""}${esc(doingText(m))}`;
     b.title = say ? `${say.name}: ${say.text}` : b.textContent;
     if (m) b.onclick = () => select(m.hostname);
+    ov.appendChild(b);
+  }
+  // guests in the meeting room: bubble only while they are talking
+  for (const gh of GUEST_HEADS) {
+    const say = said["g:" + gh.name];
+    if (!say || Date.now() - say.at >= SAY_MS) continue;
+    const b = document.createElement("div");
+    b.className = "bubble say";
+    b.style.cssText = pct(gh.hx, gh.hy - 28);
+    b.innerHTML = `<b>${esc(gh.name)}</b>${esc(say.text)}`;
+    b.title = `${gh.name}: ${say.text}`;
     ov.appendChild(b);
   }
 }
@@ -666,7 +698,7 @@ function renderCompose(err = "") {
     return;
   }
   box.innerHTML = `
-    <div class="whoami">${avatar(mySeat, "")} คุยในชื่อ <b>${esc(me.name)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : dev ? ` · ${esc(dev.pc)}` : " · แขก"} · <a id="changeMe">เปลี่ยนชื่อ</a></div>
+    <div class="whoami">${avatar(mySeat, "", me.name)} คุยในชื่อ <b>${esc(me.name)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : dev ? ` · ${esc(dev.pc)}` : " · แขก"} · <a id="changeMe">เปลี่ยนชื่อ</a></div>
     <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button id="sendBtn">ส่ง</button></div>
     ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
   box.querySelector(".whoami img, .whoami .ph")?.setAttribute("style", "width:22px;height:22px;image-rendering:pixelated");
@@ -702,13 +734,13 @@ function addMessages(list) {
     const mine = me && m.name === me.name;
     msgsEl.insertAdjacentHTML("beforeend", `
       <div class="msg ${mine ? "mine" : ""}">
-        <div class="av">${CATS[m.seat] ? `<img src="${catIcon(m.seat)}" style="width:36px;height:36px" alt="">` : "👤"}</div>
+        <div class="av"><img src="${catIcon(m.seat, m.name)}" style="width:36px;height:36px" alt=""></div>
         <div class="body">
           <div class="meta"><b>${esc(m.name)}</b>${m.seat ? `โต๊ะ ${m.seat} · ` : ""}${fmtTime(m.t)}</div>
           <div class="text">${esc(m.text)}</div>
         </div>
       </div>`);
-    if (!firstLoad && m.seat) said[m.seat] = { text: m.text, name: m.name, at: Date.now() };
+    if (!firstLoad) said[m.seat || "g:" + m.name] = { text: m.text, name: m.name, at: Date.now() };
   }
   if (nearBottom || firstLoad) msgsEl.scrollTop = msgsEl.scrollHeight;
 }
@@ -716,7 +748,7 @@ function addMessages(list) {
 function renderOnline(list) {
   const el = document.getElementById("online");
   el.innerHTML = list.length
-    ? list.map(v => `<span class="chip">${avatar(v.seat)}<i></i>${esc(v.name)}</span>`).join("")
+    ? list.map(v => `<span class="chip">${avatar(v.seat, "", v.name)}<i></i>${esc(v.name)}${v.seat ? ` · โต๊ะ ${v.seat}` : ""}</span>`).join("")
     : `<span style="color:var(--dim)">ยังไม่มีใครออนไลน์ในแชท</span>`;
 }
 
@@ -728,6 +760,8 @@ async function pollChat() {
     addMessages(r.messages);
     for (const m of r.messages) lastId = Math.max(lastId, m.id);
     renderOnline(r.online);
+    GUESTS = r.online.filter(v => !v.seat).map(v => v.name).sort().slice(0, 6);
+    render();
     firstLoad = false;
     if (!chatOk) { chatOk = true; document.getElementById("chatState").textContent = ""; }
     renderBubbles();
