@@ -142,6 +142,41 @@ const ITEM_ART = {
     for (const s of [-1, 1]) q.spr(12 * s - 11, -8, HEART, { X: "#ff4f8b", W: o ? "#ff4f8b" : "#ffd1e0" }, 2);
     q(-2, -2, 4, 2, "#ff4f8b"); q(-30, -3, 8, 2, "#ff4f8b"); q(22, -3, 8, 2, "#ff4f8b");
   } },
+  eyepatch: { slot: "face", body(q, o) {                     // pirate patch over the right eye, strap round the head
+    for (let i = 0; i <= 30; i++) q(-28 + i, -17 + Math.round(i * 0.42), 2, 2, "#2a2a33");
+    q(19, -4, 10, 2, "#2a2a33");
+    q.ell(12, 2, 8, 8, "#1f1f27");
+    if (!o) { q.ell(12, 1, 6, 6, "#2c2c37"); q(8, -3, 3, 2, "#5a5a6e"); q(7, 8, 10, 1, "#3c3c4a");
+              q.spr(10, -1, [".W.", "WWW", ".W."], { W: "#d8d8e4" }, 1); }   // little white cross
+  } },
+  fedora: { slot: "head", body(q, o) {                        // black fedora with a grey band
+    q.ell(0, -24, 28, 4, "#2d2d34");
+    q.ell(0, -39, 15, 5, "#2d2d34", true); q(-15, -39, 31, 14, "#2d2d34");
+    if (!o) { q(-4, -44, 9, 2, "#1d1d22"); q(-13, -38, 2, 10, "#4a4a55"); q(8, -38, 6, 12, "#24242a"); q(-26, -25, 20, 1, "#4a4a55"); }
+    q(-15, -31, 31, 4, "#a0a0ab"); if (!o) q(-15, -31, 31, 1, "#c8c8d2");
+  } },
+  witch_hat: { slot: "head", body(q, o) {                     // purple pointy hat with a bent tip and a gold buckle
+    q.ell(0, -24, 29, 5, "#4b2b6e");
+    q.tri(0, -64, -27, 15, "#5e3a8a");
+    q.spr(-2, -78, ["......XX", "....XXXX", "..XXXXX.", ".XXXX...", "XXXX....", "XXX....."], { X: "#5e3a8a" }, 2);
+    if (!o) { for (let y = -60; y <= -30; y++) { const w = Math.round((y + 64) / 37 * 15); q(Math.round(w * 0.3), y, w - Math.round(w * 0.3) + 1, 1, "#4b2b6e"); }
+              q(-26, -25, 24, 1, "#6e4a9c"); q(-6, -52, 2, 2, "#ffd84d"); q(3, -44, 2, 2, "#ffd84d"); q(-3, -38, 1, 1, "#fff3b0"); q(13, -76, 2, 2, "#ffd84d"); }
+    q(-15, -32, 31, 5, "#7a4fb0");
+    q(-4, -33, 9, 7, "#f0b94a"); if (!o) q(-2, -31, 5, 3, "#7a4fb0");
+  } },
+  beret: { slot: "head", body(q, o) {                         // red beret tilted to the left
+    q.ell(-5, -25, 22, 7, "#d8344a");
+    q(-7, -34, 3, 3, "#a3192e");
+    if (!o) { q.ell(-11, -28, 9, 3, "#ef5a6c", true); q(-24, -20, 36, 2, "#a3192e"); q(5, -26, 10, 4, "#c02a3f"); }
+  } },
+  headphones: { slot: "head", body(q, o) {                    // pink headphones: band over the head, cups over the ears
+    for (let x = -24; x <= 24; x++) q(x, -22 - Math.round(16 * Math.sqrt(Math.max(0, 1 - (x / 25) ** 2))), 1, 4, "#3a3f4f");
+    for (const s of [-1, 1]) { q(25 * s - 2, -10, 4, 8, "#3a3f4f"); q.ell(26 * s, 2, 6, 9, "#ff6fa5"); }
+    if (!o) {
+      for (let x = -20; x <= 20; x++) q(x, -22 - Math.round(16 * Math.sqrt(Math.max(0, 1 - (x / 25) ** 2))), 1, 1, "#5b6278");
+      for (const s of [-1, 1]) { q.ell(26 * s + s, 2, 3, 6, "#e04482"); q(26 * s - 3, -4, 2, 3, "#ffc2da"); }
+    }
+  } },
   party_hat: { slot: "head", body(q, o) {                     // striped cone, white trim, pompom
     const cols = ["#ff7eb0", "#ffd84d", "#7ec8ff"], dark = ["#e0558f", "#e8b923", "#4fa6e8"];
     for (let y = -58; y <= -20; y++) {

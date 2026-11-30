@@ -1255,7 +1255,7 @@ document.getElementById("pwForm").onsubmit = async e => {
 //  Dressing room: buy accessories with stars, wear one per slot
 // =====================================================================
 const SLOT_NAMES = { head:"ศีรษะ", face:"ใบหน้า", neck:"คอ" };
-const HAT_TOP = { bunny_ears:34, party_hat:33, crown:20, beanie:16, cap:16 };   // how far each hat reaches above the head (cat pixels)
+const HAT_TOP = { bunny_ears:34, party_hat:33, witch_hat:38, crown:20, fedora:21, beret:17, headphones:18, beanie:16, cap:16 };   // how far each hat reaches above the head (cat pixels)
 const shopDlg = document.getElementById("shopDlg");
 let SHOP = [], shopView = "shop", shopSlot = "", shopSel = null;
 function openShop() { shopSel = null; renderShop(); shopDlg.showModal(); }
