@@ -15,7 +15,7 @@ const DASH_USER = process.env.DASH_USER || "";
 const DASH_PASS = process.env.DASH_PASS || "";
 const OFFLINE_SEC = Number(process.env.OFFLINE_SEC || 30);
 // fixed seats; seats not listed here are filled with any other machine
-const DEFAULT_SEAT_MAP = "2=NB0023,3=NB0052,4=NB0040";
+const DEFAULT_SEAT_MAP = "1=LAPTOP-OCLCMUQ5,2=NB0023,3=NB0052,4=NB0040";
 
 if (!AGENT_TOKEN) console.warn("WARNING: AGENT_TOKEN not set - agent reports will be rejected");
 
