@@ -31,6 +31,19 @@ const chat = []; // { id, t, name, seat, text }
 let chatSeq = 0;
 const viewers = new Map(); // name -> { name, seat, lastSeen }
 const logoutTokens = new Map(); // logout click id -> expiry (see /logout)
+
+// ---- away status (set by the buttons under the chat) ----
+const STATUS_LABELS = { lunch: "🍚 ไปทานข้าว", meeting: "📞 ประชุม", out: "🚗 ออกไปข้างนอก", wfh: "🏠 WFH" };
+const STATUS_TTL = 12 * 3600 * 1000;           // forgotten statuses clear themselves
+const statuses = new Map();                    // "s:<seat>" or "n:<name>" -> { key, seat, name, status, since }
+function addChat(msg) {
+  msg.id = ++chatSeq;
+  msg.t = Date.now();
+  chat.push(msg);
+  if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
+  saveChat();
+  return msg;
+}
 const CHAT_FILE = process.env.DATA_DIR ? path.join(process.env.DATA_DIR, "chat.json") : "";
 if (CHAT_FILE) {
   try {
@@ -259,7 +272,26 @@ const server = http.createServer((req, res) => {
     const since = Number(url.searchParams.get("since")) || 0;
     const messages = since ? chat.filter((m) => m.id > since) : chat.slice(-100);
     const online = [...viewers.values()].map(({ name, seat, member }) => ({ name, seat, member }));
-    return send(res, 200, { messages, online });
+    for (const [k, s] of statuses) if (now - s.since > STATUS_TTL) statuses.delete(k);
+    return send(res, 200, { messages, online, statuses: [...statuses.values()], now });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/status") {
+    return readJson(req, 2048, (err, b) => {
+      if (err || !b) return send(res, 400, { error: "bad json" });
+      const name = (str(b.name, 30) || "").trim();
+      const status = String(b.status || "");
+      if (!name || (status && !STATUS_LABELS[status])) return send(res, 400, { error: "name and a valid status required" });
+      const id = identity(req, b.pc, b.k);
+      const key = id.seat ? "s:" + id.seat : "n:" + name;
+      const prev = statuses.get(key);
+      if (status) statuses.set(key, { key, seat: id.seat, name, status, since: prev && prev.status === status ? prev.since : Date.now() });
+      else statuses.delete(key);
+      if ((prev ? prev.status : "") !== status) {
+        addChat({ name, seat: id.seat, pc: id.pc, member: !!(id.login || id.devOk), sys: true, text: status ? STATUS_LABELS[status] : "✅ กลับมาที่โต๊ะแล้ว" });
+      }
+      send(res, 200, { ok: true });
+    });
   }
 
   if (req.method === "POST" && url.pathname === "/api/chat") {
@@ -269,11 +301,7 @@ const server = http.createServer((req, res) => {
       const text = (str(b.text, 500) || "").trim();
       if (!name || !text) return send(res, 400, { error: "name and text required" });
       const id = identity(req, b.pc, b.k);   // seat comes only from the login or a verified device link
-      const msg = { id: ++chatSeq, t: Date.now(), name, seat: id.seat, pc: id.pc, member: !!(id.login || id.devOk), text };
-      chat.push(msg);
-      if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
-      saveChat();
-      send(res, 200, msg);
+      send(res, 200, addChat({ name, seat: id.seat, pc: id.pc, member: !!(id.login || id.devOk), text }));
     });
   }
 

@@ -38,6 +38,8 @@
   .bubble.hot { background:#ffe1e1; }
   .bubble.sel { outline:3px solid #5b8cff; }
   .bubble.say { background:#ffe3ec; border-color:#c2416b; font-weight:600; }
+  .bubble.away { background:#fff4d6; border-color:#b8862a; }
+  .bubble.away b { color:#a06a10; }
   .num { position:absolute; transform:translate(-50%,-50%); color:#fff; background:#c2416b; font:700 max(8px, calc(11px * var(--k)))/1 monospace;
          padding:calc(2px * var(--k)) calc(5px * var(--k)); border-radius:calc(5px * var(--k)); pointer-events:none; }
   .zone { position:absolute; transform:translate(-50%,-50%); background:#2d2130; color:#fff; border:1px solid #ffffff30;
@@ -83,6 +85,12 @@
   .pick input { display:none; }
   .pick input:checked + label { border-color:var(--pink); color:var(--txt); background:var(--card2); }
   .err { color:#ff9a9a; font-size:12px; }
+  .compose .stbar { display:flex; gap:4px; flex-wrap:wrap; }
+  .compose .stbar button { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:99px; padding:3px 10px; font-size:12px; font-weight:500; }
+  .compose .stbar button:hover { border-color:#e8879f88; }
+  .compose .stbar button.on { background:#4a3420; border-color:#e0a84a; color:#ffe2b0; }
+  .sysmsg { align-self:center; font-size:12px; color:var(--dim); background:#ffffff0a; padding:3px 12px; border-radius:99px; text-align:center; }
+  .sysmsg b { color:var(--txt); }
 
   /* ---------- cards ---------- */
   main { padding:16px 20px 24px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); max-width:1560px; margin:0 auto; }
@@ -172,6 +180,13 @@ const GUEST_LOOKS = [
 ];
 const nameHash = s => [...String(s)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7);
 const lookFor = (seat, name) => CATS[seat] || GUEST_LOOKS[nameHash(name) % GUEST_LOOKS.length];
+// away status set with the buttons under the chat (same list as server.js STATUS_LABELS)
+const STATUS_LABELS = { lunch:"🍚 ไปทานข้าว", meeting:"📞 ประชุม", out:"🚗 ออกไปข้างนอก", wfh:"🏠 WFH" };
+const STATUS_ICON = { lunch:"🍚", meeting:"📞", out:"🚗", wfh:"🏠" };
+let STATUSES = {};        // "s:<seat>" / "n:<name>" -> { status, since, name, seat }
+let clockSkew = 0;        // browser clock minus server clock
+const statusKey = (seat, name) => seat ? "s:" + seat : "n:" + name;
+const awayFor = s => { const m = Math.max(0, Math.round((Date.now() - clockSkew - s.since) / 60000)); return m < 1 ? "เพิ่งไป" : m < 60 ? `${m} นาที` : `${Math.floor(m / 60)} ชม. ${m % 60} นาที`; };
 let ONLINE = [];          // people with the page open (from chat presence): [{ name, seat }]
 let GUEST_HEADS = [];     // meeting room cats: [{ key, name, hx, hy }]
 // everyone online sits in the meeting room (desk cats stay at their desks too); 6 chairs
@@ -179,7 +194,7 @@ function meetList() {
   const out = [], seen = new Set();
   for (const v of [...ONLINE].sort((a, b) => a.name.localeCompare(b.name))) {
     const key = v.seat || "g:" + v.name;
-    if (seen.has(key)) continue;
+    if (seen.has(key) || STATUSES[statusKey(v.seat, v.name)]) continue;   // away people leave the room
     seen.add(key); out.push({ key, name: v.name, seat: v.seat || "" });
   }
   return out.slice(0, 6);
@@ -567,6 +582,8 @@ function drawSeat(id) {
   const { x, y } = SEATS[id], w = 1.8, d = 1.1;
   const m = assignments[id];
   const st = seatState(m);
+  const away = STATUSES[statusKey(id, "")];
+  if (away) { st.hasCat = false; st.typing = false; st.mood = null; }   // the cat has left its desk
   const cx = x + 0.9, cy = y - 0.55;
   if (m && m.hostname === selected) {
     poly([iso(cx - 0.8, cy - 0.8), iso(cx + 0.8, cy - 0.8), iso(cx + 0.8, cy + 0.8), iso(cx - 0.8, cy + 0.8)], "rgba(91,140,255,.18)", "#5b8cff", 2);
@@ -584,6 +601,11 @@ function drawSeat(id) {
   cube(x + 1.3, y + 0.65, 0.2, 0.2, 7, 30, CATS[id].fur === "#fbf6f7" ? "#f5a3bb" : CATS[id].fur); // mug in the cat's colour
   monitorBack(x + 0.25, y + 0.3, 1.3, st.screen);
   cube(x + w - 0.25, y + d - 0.12, 0.12, 0.08, 3, 30, st.online ? "#3ecf8e" : "#ef5b5b");   // power LED
+  if (away) {                                       // status icon where the cat would be
+    g.font = "22px 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(STATUS_ICON[away.status] || "💤", hx, hy + 4 + (tick % 20 < 10 ? 0 : -1));
+  }
 
   withPen(g, hx * K, hy * K, 2 * K, () => {
     if (st.hasCat && st.mood !== "sleep") drawPaws(id, 13, st.typing);
@@ -629,12 +651,15 @@ function renderBubbles() {
     const h = HEADS[id]; if (!h) continue;
     const m = assignments[id];
     const say = said[id] && Date.now() - said[id].at < SAY_MS ? said[id] : null;
+    const away = STATUSES[statusKey(id, "")];
     const b = document.createElement("div");
     const off = !m || !m.online;
-    b.className = "bubble" + (say ? " say" : off ? " off" : "") + (!say && m && m.online && m.cpu >= 85 ? " hot" : "") + (m && m.hostname === selected ? " sel" : "");
+    b.className = "bubble" + (say ? " say" : away ? " away" : off ? " off" : "") + (!say && !away && m && m.online && m.cpu >= 85 ? " hot" : "") + (m && m.hostname === selected ? " sel" : "");
     b.style.cssText = pct(h.hx, h.hy - 40);
     b.innerHTML = say
       ? `<b>${id}</b>💬 ${esc(say.text)}`
+      : away
+      ? `<b>${id}</b>${esc(STATUS_LABELS[away.status] || "ไม่อยู่")} · ${awayFor(away)}`
       : `<b>${id}</b>${m ? esc(m.hostname) + " · " : ""}${esc(doingText(m))}`;
     b.title = say ? `${say.name}: ${say.text}` : b.textContent;
     if (m) b.onclick = () => select(m.hostname);
@@ -764,13 +789,33 @@ function renderCompose(err = "") {
   box.innerHTML = `
     <div class="whoami">${avatar(mySeat, "", me.name)} คุยในชื่อ <b>${esc(me.name)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : myLogin ? ` · บัญชี ${esc(myLogin)}` : dev ? ` · ${esc(dev.pc)}` : " · แขก"} · <a id="changeMe">เปลี่ยนชื่อ</a></div>
     ${!dev && !myLogin ? `<div class="whoami">${devBad ? `<span class="err">ทางลัดของ ${esc(devBad)} ใช้ไม่ได้ (Token ไม่ตรง) ให้รัน shortcut.ps1 ใหม่</span>` : `เป็นแขกอยู่ · จะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด Office Monitor บนเดสก์ท็อป`}</div>` : ""}
+    <div class="stbar" id="stbar"></div>
     <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button id="sendBtn">ส่ง</button></div>
     ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
   box.querySelector(".whoami img, .whoami .ph")?.setAttribute("style", "width:22px;height:22px;image-rendering:pixelated");
   document.getElementById("changeMe").onclick = () => { me = null; localStorage.removeItem("om-me"); renderCompose(); };
+  renderStatusBar();
   const input = document.getElementById("msgIn");
   input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } };
   document.getElementById("sendBtn").onclick = sendMsg;
+}
+
+// status buttons: 🍚 / 📞 / 🚗 / 🏠 and ✅ back at desk
+function renderStatusBar() {
+  const bar = document.getElementById("stbar");
+  if (!bar || !me) return;
+  const cur = (STATUSES[statusKey(mySeat, me.name)] || {}).status || "";
+  const btn = (st, label) => `<button data-st="${st}" class="${cur === st ? "on" : ""}">${label}</button>`;
+  bar.innerHTML = btn("", "✅ อยู่โต๊ะ") + Object.entries(STATUS_LABELS).map(([k, v]) => btn(k, v)).join("");
+  bar.querySelectorAll("button").forEach(b => b.onclick = () => setStatus(b.dataset.st));
+}
+async function setStatus(status) {
+  if (!me) return;
+  try {
+    const r = await fetch("/api/status", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name: me.name, status, ...devParams() }) });
+    if (!r.ok) throw new Error();
+  } catch { document.getElementById("chatState").textContent = "ตั้งสถานะไม่สำเร็จ"; }
+  await pollChat();
 }
 
 async function sendMsg() {
@@ -800,6 +845,10 @@ function addMessages(list) {
   msgsEl.querySelector(".none")?.remove();
   for (const m of list) {
     const mine = me && m.name === me.name;
+    if (m.sys) {                                     // status change line
+      msgsEl.insertAdjacentHTML("beforeend", `<div class="sysmsg"><b>${esc(m.name)}</b>${m.seat ? ` (โต๊ะ ${m.seat})` : ""} · ${esc(m.text)} · ${fmtTime(m.t)}</div>`);
+      continue;
+    }
     msgsEl.insertAdjacentHTML("beforeend", `
       <div class="msg ${mine ? "mine" : ""}">
         <div class="av"><img src="${catIcon(m.seat, m.name)}" style="width:36px;height:36px" alt=""></div>
@@ -808,7 +857,7 @@ function addMessages(list) {
           <div class="text">${esc(m.text)}</div>
         </div>
       </div>`);
-    if (!firstLoad) said[m.seat || "g:" + m.name] = { text: m.text, name: m.name, at: Date.now() };
+    if (!firstLoad && !m.sys) said[m.seat || "g:" + m.name] = { text: m.text, name: m.name, at: Date.now() };
   }
   if (nearBottom || firstLoad) msgsEl.scrollTop = msgsEl.scrollHeight;
 }
@@ -816,7 +865,10 @@ function addMessages(list) {
 function renderOnline(list) {
   const el = document.getElementById("online");
   el.innerHTML = list.length
-    ? list.map(v => `<span class="chip">${avatar(v.seat, "", v.name)}<i></i>${esc(v.name)}${v.seat ? ` · โต๊ะ ${v.seat}` : ""}</span>`).join("")
+    ? list.map(v => {
+        const st = STATUSES[statusKey(v.seat, v.name)];
+        return `<span class="chip"${st ? ` title="${esc(STATUS_LABELS[st.status])} · ${awayFor(st)}"` : ""}>${avatar(v.seat, "", v.name)}<i${st ? ' style="background:var(--warn)"' : ""}></i>${esc(v.name)}${v.seat ? ` · โต๊ะ ${v.seat}` : ""}${st ? ` ${STATUS_ICON[st.status]}` : ""}</span>`;
+      }).join("")
     : `<span style="color:var(--dim)">ยังไม่มีใครออนไลน์ในแชท</span>`;
 }
 
@@ -832,6 +884,9 @@ async function pollOnce() {
     const q = new URLSearchParams({ since: lastId, ...devParams() });
     if (me) q.set("name", me.name);
     const r = await fetch("/api/chat?" + q).then(r => { if (!r.ok) throw new Error(); return r.json(); });
+    STATUSES = Object.fromEntries((r.statuses || []).map(s => [s.key, s]));
+    if (r.now) clockSkew = Date.now() - r.now;
+    renderStatusBar();
     addMessages(r.messages);
     for (const m of r.messages) lastId = Math.max(lastId, m.id);
     renderOnline(r.online);
