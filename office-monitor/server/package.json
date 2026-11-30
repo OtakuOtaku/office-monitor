@@ -1,9 +1,0 @@
-{
-  "name": "office-monitor",
-  "version": "0.1.0",
-  "private": true,
-  "description": "See which office PC is doing what",
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
-}
