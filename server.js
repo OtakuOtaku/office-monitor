@@ -21,6 +21,45 @@ if (!AGENT_TOKEN) console.warn("WARNING: AGENT_TOKEN not set - agent reports wil
 
 const machines = new Map(); // hostname -> { ...status, lastSeen }
 
+// ---- team chat ----
+// Kept in memory. Set DATA_DIR to a Railway volume path to keep it across restarts.
+const CHAT_MAX = 500;
+const chat = []; // { id, t, name, seat, text }
+let chatSeq = 0;
+const viewers = new Map(); // name -> { name, seat, lastSeen }
+const CHAT_FILE = process.env.DATA_DIR ? path.join(process.env.DATA_DIR, "chat.json") : "";
+if (CHAT_FILE) {
+  try {
+    const saved = JSON.parse(fs.readFileSync(CHAT_FILE, "utf8"));
+    if (Array.isArray(saved)) chat.push(...saved.slice(-CHAT_MAX));
+    chatSeq = chat.length ? chat[chat.length - 1].id : 0;
+  } catch {}
+}
+let saveTimer = null;
+function saveChat() {
+  if (!CHAT_FILE || saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    fs.writeFile(CHAT_FILE, JSON.stringify(chat), () => {});
+  }, 1000);
+}
+const seatParam = (v) => (/^[1-4]$/.test(String(v || "")) ? String(v) : "");
+
+function readJson(req, limit, cb) {
+  let body = "";
+  req.on("data", (c) => {
+    body += c;
+    if (body.length > limit) req.destroy();
+  });
+  req.on("end", () => {
+    try {
+      cb(null, JSON.parse(body.replace(/^﻿/, "")));
+    } catch (e) {
+      cb(e);
+    }
+  });
+}
+
 function send(res, code, body, type = "application/json") {
   res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" });
   res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
@@ -110,6 +149,31 @@ const server = http.createServer((req, res) => {
       if (seat && host) seats[seat] = host.toUpperCase();
     });
     return send(res, 200, { seats });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/chat") {
+    const now = Date.now();
+    const name = (str(url.searchParams.get("name"), 30) || "").trim();
+    if (name) viewers.set(name, { name, seat: seatParam(url.searchParams.get("seat")), lastSeen: now });
+    for (const [k, v] of viewers) if (now - v.lastSeen > 15000) viewers.delete(k);
+    const since = Number(url.searchParams.get("since")) || 0;
+    const messages = since ? chat.filter((m) => m.id > since) : chat.slice(-100);
+    const online = [...viewers.values()].map(({ name, seat }) => ({ name, seat }));
+    return send(res, 200, { messages, online });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/chat") {
+    return readJson(req, 4096, (err, b) => {
+      if (err || !b) return send(res, 400, { error: "bad json" });
+      const name = (str(b.name, 30) || "").trim();
+      const text = (str(b.text, 500) || "").trim();
+      if (!name || !text) return send(res, 400, { error: "name and text required" });
+      const msg = { id: ++chatSeq, t: Date.now(), name, seat: seatParam(b.seat), text };
+      chat.push(msg);
+      if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
+      saveChat();
+      send(res, 200, msg);
+    });
   }
 
   if (req.method === "DELETE" && url.pathname.startsWith("/api/machines/")) {

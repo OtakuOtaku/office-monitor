@@ -5,62 +5,119 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Office Monitor</title>
 <style>
-  :root { --bg:#14161c; --card:#1e2129; --line:#2c303b; --txt:#e6e8ee; --dim:#8b91a1; --ok:#3ecf8e; --warn:#f5b942; --bad:#ef5b5b; }
+  :root { --bg:#1c1420; --card:#271d2b; --card2:#33263a; --line:#3d2f43; --txt:#f1e9ee; --dim:#a596a6;
+          --ok:#3ecf8e; --warn:#f5b942; --bad:#ef5b5b; --pink:#e8879f; --k:1; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui, "Noto Sans Thai", sans-serif; }
   header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
   h1 { font-size:18px; margin:0; }
   .sum { color:var(--dim); }
-  .demo { background:#5b3fd1; color:#fff; font-size:11px; padding:2px 8px; border-radius:10px; }
+  .demo { background:#7a3fd1; color:#fff; font-size:11px; padding:2px 8px; border-radius:10px; }
 
-  /* room */
-  .roomwrap { padding:16px 20px 0; }
-  .room { position:relative; width:100%; max-width:1280px; margin:0 auto; aspect-ratio:320/180; }
-  .room canvas { width:100%; height:100%; image-rendering:pixelated; display:block; border-radius:8px; border:1px solid var(--line); }
-  .bubble { position:absolute; transform:translate(-50%,-100%); background:#fff; color:#111; font-size:clamp(9px,1.05vw,13px);
-            padding:3px 8px; border-radius:6px; white-space:nowrap; max-width:min(300px,24vw); overflow:hidden; text-overflow:ellipsis;
-            box-shadow:0 2px 0 #0004; cursor:pointer; border:2px solid #111; font-weight:500; }
-  .bubble::after { content:""; position:absolute; left:50%; bottom:-7px; transform:translateX(-50%);
-            border:5px solid transparent; border-top-color:#111; }
-  .lbl { position:absolute; transform:translateX(-50%); color:#6b7180; font-size:clamp(9px,1vw,13px); }
-  .num { position:absolute; transform:translate(-50%,-50%); color:#fff; background:#1a7f3c; font:700 clamp(9px,1vw,13px)/1 monospace;
-         padding:2px 5px; border-radius:4px; }
-  .bubble b { font-weight:700; margin-right:4px; }
-  .bubble.off { background:#3a3e4a; color:#c9ccd6; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px; padding:16px 20px 0; max-width:1560px; margin:0 auto; }
+  @media (max-width:1000px) { .layout { grid-template-columns:1fr; } .chatwrap { height:480px; } }
+
+  /* ---------- room ---------- */
+  .room { position:relative; width:100%; aspect-ratio:960/610; border-radius:14px; overflow:hidden;
+          background:radial-gradient(ellipse at 50% 40%, #3a2633 0%, #22161f 70%); border:1px solid var(--line); }
+  .room canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .room .ov { position:absolute; inset:0; pointer-events:none; }
+  .room .ov > * { pointer-events:auto; }
+  .bubble { position:absolute; transform:translate(-22%,-100%); background:#fff; color:#2a1a24;
+            font-size:max(9px, calc(12px * var(--k))); padding:calc(3px * var(--k)) calc(9px * var(--k));
+            border-radius:calc(9px * var(--k)); white-space:nowrap; max-width:calc(190px * var(--k)); overflow:hidden; text-overflow:ellipsis;
+            box-shadow:0 2px 0 #0003; cursor:pointer; border:2px solid #4a3442; font-weight:500; }
+  .bubble b { font-weight:700; margin-right:4px; color:#c2416b; }
+  .bubble.off { background:#4a3d4b; color:#d9ccd6; border-color:#2a1f2b; }
+  .bubble.off b { color:#f0b6c8; }
   .bubble.hot { background:#ffe1e1; }
   .bubble.sel { outline:3px solid #5b8cff; }
+  .bubble.say { background:#ffe3ec; border-color:#c2416b; font-weight:600; }
+  .num { position:absolute; transform:translate(-50%,-50%); color:#fff; background:#c2416b; font:700 max(8px, calc(11px * var(--k)))/1 monospace;
+         padding:calc(2px * var(--k)) calc(5px * var(--k)); border-radius:calc(5px * var(--k)); pointer-events:none; }
+  .zone { position:absolute; transform:translate(-50%,-50%); background:#2d2130; color:#fff; border:1px solid #ffffff30;
+          font-size:max(8px, calc(11px * var(--k))); padding:calc(3px * var(--k)) calc(10px * var(--k)); border-radius:99px; white-space:nowrap; pointer-events:none; }
+  .zone small { color:#f3b6c8; margin-left:4px; }
+  .wallsign { position:absolute; transform:skewY(-26.565deg); transform-origin:left top; display:flex; align-items:center; justify-content:center;
+              color:#fff; font-weight:800; letter-spacing:.5px; pointer-events:none; text-shadow:0 1px 0 #0003;
+              width:calc(144px * var(--k)); height:calc(50px * var(--k)); font-size:calc(16px * var(--k)); }
 
-  /* cards */
-  main { padding:16px 20px 24px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); max-width:1320px; margin:0 auto; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; cursor:pointer; }
+  /* ---------- chat ---------- */
+  .chatwrap { position:relative; min-height:420px; }
+  .chat { position:absolute; inset:0; background:var(--card); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; }
+  .chat h2 { font-size:15px; margin:0; padding:12px 14px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  .chat h2 span { font-size:12px; color:var(--dim); font-weight:400; }
+  .online { padding:8px 12px; display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--line); font-size:12px; min-height:38px; }
+  .chip { background:var(--card2); border-radius:99px; padding:2px 9px 2px 3px; display:flex; align-items:center; gap:5px; }
+  .chip i { width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  .chip img, .chip .ph { width:22px; height:22px; image-rendering:pixelated; }
+  .msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .msgs .none { color:var(--dim); text-align:center; margin:auto; font-size:13px; }
+  .msg { display:flex; gap:8px; align-items:flex-start; }
+  .av { width:36px; height:36px; flex:none; border-radius:50%; background:var(--card2); image-rendering:pixelated; display:grid; place-items:center; font-size:18px; }
+  .msg .body { min-width:0; max-width:80%; }
+  .msg .meta { font-size:11px; color:var(--dim); }
+  .msg .meta b { color:var(--txt); font-size:12px; margin-right:4px; }
+  .msg .text { background:var(--card2); padding:6px 10px; border-radius:4px 12px 12px 12px; margin-top:2px; white-space:pre-wrap; word-break:break-word; }
+  .msg.mine { flex-direction:row-reverse; }
+  .msg.mine .meta { text-align:right; }
+  .msg.mine .text { background:var(--pink); color:#2a1520; border-radius:12px 4px 12px 12px; }
+  .compose { border-top:1px solid var(--line); padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .compose .r { display:flex; gap:8px; align-items:flex-end; }
+  .compose textarea, .compose input[type=text] { flex:1; background:#1d1521; color:var(--txt); border:1px solid var(--line); border-radius:10px;
+                    padding:8px 10px; font:inherit; resize:none; outline:none; }
+  .compose textarea:focus, .compose input[type=text]:focus { border-color:var(--pink); }
+  .compose button { background:var(--pink); color:#2a1520; border:0; border-radius:10px; padding:8px 14px; font:inherit; font-weight:700; cursor:pointer; }
+  .compose button:disabled { opacity:.5; cursor:default; }
+  .whoami { font-size:12px; color:var(--dim); display:flex; align-items:center; gap:6px; }
+  .whoami a { color:#f3b6c8; cursor:pointer; text-decoration:underline; }
+  .pick { display:flex; gap:6px; flex-wrap:wrap; }
+  .pick label { display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 6px; border:2px solid var(--line); border-radius:10px; cursor:pointer; font-size:11px; color:var(--dim); }
+  .pick label img { width:40px; height:40px; image-rendering:pixelated; }
+  .pick label .ph { width:40px; height:40px; display:grid; place-items:center; font-size:22px; }
+  .pick input { display:none; }
+  .pick input:checked + label { border-color:var(--pink); color:var(--txt); background:var(--card2); }
+  .err { color:#ff9a9a; font-size:12px; }
+
+  /* ---------- cards ---------- */
+  main { padding:16px 20px 24px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); max-width:1560px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; cursor:pointer; }
   .card.off { opacity:.55; }
   .card.sel { border-color:#5b8cff; }
   .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .name { font-weight:600; font-size:15px; }
-  .seat { background:#2c303b; color:var(--dim); font-size:11px; padding:1px 7px; border-radius:8px; margin-left:6px; }
+  .seat { background:var(--card2); color:var(--dim); font-size:11px; padding:1px 7px; border-radius:8px; margin-left:6px; }
   .dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:6px; }
   .user { color:var(--dim); font-size:12px; margin-top:2px; }
-  .doing { margin:10px 0; padding:8px 10px; background:#262a34; border-radius:6px; min-height:36px; }
+  .doing { margin:10px 0; padding:8px 10px; background:var(--card2); border-radius:8px; min-height:36px; }
   .doing small { color:var(--dim); display:block; font-size:11px; }
-  .bar { height:6px; background:#2c303b; border-radius:3px; overflow:hidden; margin:3px 0 8px; }
+  .bar { height:6px; background:var(--card2); border-radius:3px; overflow:hidden; margin:3px 0 8px; }
   .bar > i { display:block; height:100%; }
   .row { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); }
   ul { margin:6px 0 0; padding-left:16px; font-size:12px; color:var(--dim); }
-  .empty { color:var(--dim); padding:8px 20px; max-width:1320px; margin:0 auto; }
-  code { background:#262a34; padding:1px 5px; border-radius:4px; }
+  .empty { color:var(--dim); padding:8px 20px 0; max-width:1560px; margin:0 auto; }
+  code { background:var(--card2); padding:1px 5px; border-radius:4px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>🖥️ Office Monitor</h1>
+  <h1>🐾 Office Monitor</h1>
   <span class="sum" id="sum">กำลังโหลด…</span>
   <span class="demo" id="demoTag" hidden>DEMO</span>
 </header>
 
-<div class="roomwrap">
+<div class="layout">
   <div class="room" id="room">
-    <canvas id="cv" width="640" height="360"></canvas>
-    <div class="lbl" style="left:22%;top:88%">ยังไม่ได้ติดตั้ง</div>
+    <canvas id="cv"></canvas>
+    <div class="ov" id="ov"></div>
+  </div>
+  <div class="chatwrap">
+    <div class="chat">
+      <h2>💬 แชททีม <span id="chatState"></span></h2>
+      <div class="online" id="online"></div>
+      <div class="msgs" id="msgs"><div class="none">ยังไม่มีข้อความ ทักทายกันเลย 👋</div></div>
+      <div class="compose" id="compose"></div>
+    </div>
   </div>
 </div>
 
@@ -68,28 +125,39 @@
 <main id="grid"></main>
 
 <script>
-// ---------- seats: pixel positions in the 320x180 room ----------
-// each seat has a cat (see CATS) peeking over its monitor
+// =====================================================================
+//  Isometric room. World units: x goes right-down, y goes left-down,
+//  z is height in screen pixels. Logical canvas is 960x610.
+// =====================================================================
+const LW = 960, LH = 610;
+const W = 17, D = 11, WALL = 150;
+const OX = 384, OY = 150, TW = 32, TH = 16;
+const iso = (x, y, z = 0) => [OX + (x - y) * TW, OY + (x + y) * TH - z];
+
+// monitored desks (one cat per desk); x = desk's left corner
 const SEATS = {
-  "2": { x: 190, y: 70 },
-  "4": { x: 215, y: 70 },
-  "1": { x: 243, y: 70 },
-  "3": { x: 284, y: 70 },
+  "2": { x: 8.0,  y: 4.6 },
+  "4": { x: 10.1, y: 4.6 },
+  "1": { x: 12.2, y: 4.6 },
+  "3": { x: 14.3, y: 4.6 },
 };
+const SEAT_ORDER = Object.keys(SEATS);
 
 // one cat per seat number
 const CATS = {
-  "3": { fur:"#fbf6f7", line:"#cdb6be", ear:"#f5a3bb", eye:"#8a5566", blush:"#f7b3c6", fluffy:true, lashes:true, collar:"#ef8fae" }, // white fluffy, pink collar
-  "2": { fur:"#3d4047", line:"#16171b", ear:"#f0953a", eye:"#5cbf52", blaze:"#ffffff", fluffy:true, whisk:"#e9e9e9" },             // black & white, green eyes
   "1": { fur:"#f7a84c", line:"#b85c1c", ear:"#f4a99e", eye:"#161616", muzzle:"#fff3e0", stripes:"#e0741c", blush:"#f58b6f", happy:true }, // orange tabby
+  "2": { fur:"#3d4047", line:"#16171b", ear:"#f0953a", eye:"#5cbf52", blaze:"#ffffff", fluffy:true, whisk:"#e9e9e9" },             // black & white, green eyes
+  "3": { fur:"#fbf6f7", line:"#cdb6be", ear:"#f5a3bb", eye:"#8a5566", blush:"#f7b3c6", fluffy:true, lashes:true, collar:"#ef8fae" }, // white fluffy, pink collar
   "4": { fur:"#8f9299", line:"#4b4e55", ear:"#c49a9a", eye:"#a9cde8", muzzle:"#dcd8d3", stripes:"#6a6d74", grumpy:true, whisk:"#d4d4d4" }, // grumpy grey
 };
 
 const DEMO = new URLSearchParams(location.search).has("demo");
-let seatMap = {};      // seat -> HOSTNAME (from SEAT_MAP)
+let seatMap = {};      // seat -> HOSTNAME (from /api/config)
 let machines = [];     // from API
 let selected = null;   // hostname
 let tick = 0;
+let assignments = {};
+const HEADS = {};      // seat -> {hx, hy} screen position of the cat head (logical px)
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const color = v => v >= 85 ? "var(--bad)" : v >= 60 ? "var(--warn)" : "var(--ok)";
@@ -103,7 +171,7 @@ function demoData() {
       topProcs:[{name:"EXCEL",cpu:wob(25,15,3)},{name:"chrome",cpu:6}], activeWindow:{app:"EXCEL",title:"งบเดือน พ.ย. 2569.xlsx"} },
     { hostname:"PC-DEV02", user:"OFFICE\\nok", online:true, cpu:wob(88,8,2), ramUsedGB:27.1, ramTotalGB:32, uptimeH:30.1,
       topProcs:[{name:"node",cpu:wob(70,10,2)},{name:"Code",cpu:12}], activeWindow:null },
-    { hostname:"PC-SHARE04", user:null, online:true, cpu:2, ramUsedGB:3.1, ramTotalGB:8, uptimeH:200,
+    { hostname:"PC-SHARE04", user:"OFFICE\\may", online:true, cpu:2, ramUsedGB:3.1, ramTotalGB:8, uptimeH:200,
       topProcs:[], activeWindow:null },
     { hostname:"PC-DES03", user:"OFFICE\\may", online:false, agoSec:540, cpu:0, ramUsedGB:0, ramTotalGB:16, uptimeH:0, topProcs:[] },
   ];
@@ -149,78 +217,156 @@ function doingText(m) {
 }
 const isBusy = m => m && m.online && (m.cpu >= 10 || ((m.topProcs||[])[0]?.cpu || 0) >= 5);
 
-// ---------- pixel drawing ----------
+// =====================================================================
+//  Drawing helpers
+// =====================================================================
 const cv = document.getElementById("cv");
 const g = cv.getContext("2d");
-g.imageSmoothingEnabled = false;
-const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x|0, y|0, w|0, h|0); };
+const room = document.getElementById("room");
+const ov = document.getElementById("ov");
+let K = 1;   // device pixels per logical pixel
 
-function drawRoom() {
-  // back wall
-  R(0, 0, 320, 56, "#d9dade");
-  R(0, 3, 320, 2, "#f3b866");        // warm LED strip
-  R(0, 5, 320, 1, "#f7d9a8");
-  for (const [x, y] of [[40,10],[105,12],[150,9],[230,10],[290,9]]) { R(x, y, 6, 2, "#fffbe8"); }
-  // left wall pipe
-  R(4, 6, 2, 50, "#eceef2");
-  // glass meeting room (back, middle-left)
-  R(118, 14, 92, 42, "#9aa7ad");
-  for (let i = 0; i < 4; i++) R(120 + i * 22, 16, 20, 40, i === 3 ? "#7f8d94" : "#b9c6cb");
-  for (let i = 0; i <= 4; i++) R(118 + i * 22, 14, 2, 42, "#2d3236");
-  R(124, 40, 70, 3, "#c7a27a");      // table inside
-  // aircons
-  R(214, 18, 22, 7, "#f4f4f4"); R(214, 24, 22, 1, "#bdbdbd");
-  R(282, 14, 30, 8, "#f4f4f4"); R(282, 21, 30, 1, "#bdbdbd");
-  // windows with wood slats (right)
-  R(214, 28, 22, 28, "#2b2f33"); R(216, 30, 18, 26, "#3e4a4f");
-  R(250, 26, 70, 30, "#1f2326");
-  for (let i = 0; i < 3; i++) {
-    R(253 + i * 22, 28, 19, 28, "#b5673c");
-    for (let k = 0; k < 19; k += 3) R(253 + i * 22 + k, 28, 1, 28, "#8e4c2a");
+function fit() {
+  const w = room.clientWidth, dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(w * dpr * LH / LW);
+  K = cv.width / LW;
+  room.style.setProperty("--k", w / LW);
+  layoutLabels();
+}
+
+const EDGE = "rgba(70,35,55,.28)";
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const m = v => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)));
+  return `rgb(${m(n >> 16)},${m((n >> 8) & 255)},${m(n & 255)})`;
+}
+function poly(pts, fill, stroke, lw = 1) {
+  g.beginPath();
+  pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.closePath();
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
+}
+// box with visible faces: top, front-left (y+d), front-right (x+w)
+function cube(x, y, w, d, h, z0, base, line = EDGE) {
+  const T = (a, b) => iso(a, b, z0 + h), B = (a, b) => iso(a, b, z0);
+  poly([B(x, y + d), B(x + w, y + d), T(x + w, y + d), T(x, y + d)], shade(base, -0.07), line);
+  poly([B(x + w, y), B(x + w, y + d), T(x + w, y + d), T(x + w, y)], shade(base, -0.2), line);
+  poly([T(x, y), T(x + w, y), T(x + w, y + d), T(x, y + d)], shade(base, 0.12), line);
+}
+const floorQuad = (x, y, w, d, fill, stroke) => poly([iso(x, y), iso(x + w, y), iso(x + w, y + d), iso(x, y + d)], fill, stroke);
+const wallY = (x0, x1, z0, z1, fill, stroke) => poly([iso(x0, 0.02, z0), iso(x1, 0.02, z0), iso(x1, 0.02, z1), iso(x0, 0.02, z1)], fill, stroke);
+const wallX = (y0, y1, z0, z1, fill, stroke) => poly([iso(0.02, y0, z0), iso(0.02, y1, z0), iso(0.02, y1, z1), iso(0.02, y0, z1)], fill, stroke);
+function blob(x, y, z, r, c) { const [sx, sy] = iso(x, y, z); g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.fillStyle = c; g.fill(); }
+
+// ---------- room pieces ----------
+function drawShell() {
+  cube(-0.3, -0.3, W + 0.3, D + 0.3, 12, -12, "#e3cbc2", "rgba(0,0,0,.15)");        // floor slab
+  floorQuad(0, 0, W, D, "#f7efe9");
+  g.lineWidth = 1; g.strokeStyle = "rgba(120,80,90,.08)";
+  for (let i = 1; i < W; i++) { g.beginPath(); g.moveTo(...iso(i, 0)); g.lineTo(...iso(i, D)); g.stroke(); }
+  for (let j = 1; j < D; j++) { g.beginPath(); g.moveTo(...iso(0, j)); g.lineTo(...iso(W, j)); g.stroke(); }
+
+  cube(-0.3, -0.3, 0.3, D + 0.3, WALL, 0, "#f3c6d5");          // left wall
+  cube(0, -0.3, W, 0.3, WALL, 0, "#f8dbe5");                   // back wall
+  wallY(0, W, 0, 8, "#e8a5ba"); wallX(0, D, 0, 8, "#dc93aa");  // skirting
+
+  // windows with wooden slats on the back wall
+  wallY(10.8, 16.4, 44, 128, "#5a4450");
+  for (let k = 0; k < 3; k++) {
+    const a = 11.0 + k * 1.8;
+    wallY(a, a + 1.6, 50, 122, "#c9825a");
+    g.strokeStyle = "#a3633f"; g.lineWidth = 1.2;
+    for (let s = a + 0.2; s < a + 1.6; s += 0.2) { g.beginPath(); g.moveTo(...iso(s, 0.03, 50)); g.lineTo(...iso(s, 0.03, 122)); g.stroke(); }
   }
-  // floor
-  R(0, 56, 320, 124, "#c9ccd0");
-  for (let y = 56; y < 180; y += 12) R(0, y, 320, 1, "#bcc0c5");
-  for (let x = 0; x < 320; x += 16) R(x, 56, 1, 124, "#bcc0c5");
-  R(0, 56, 320, 2, "#a9adb3");       // skirting
+  cube(7.0, 0, 2.2, 0.35, 14, 118, "#ffffff");                  // aircon
+  // clock
+  const [cx, cy] = iso(9.6, 0.02, 82);
+  g.beginPath(); g.ellipse(cx, cy, 11, 13, -0.46, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#c2416b"; g.lineWidth = 2; g.stroke();
+  g.strokeStyle = "#3a2a33"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, cy - 8); g.moveTo(cx, cy); g.lineTo(cx + 6, cy + 2); g.stroke();
+
+  // sign on the left wall (text is a DOM label)
+  wallX(5.0, 9.5, 70, 122, "#c2416b");
+  wallX(5.15, 9.35, 74, 118, "#e8879f");
 }
 
-function deskH(x, y, w, dim) {
-  const top = dim ? "#8f7a63" : "#b98a5a", edge = dim ? "#6d5c4a" : "#8a6440", leg = dim ? "#3a3a3a" : "#222";
-  R(x, y, w, 8, top); R(x, y + 8, w, 2, edge);
-  R(x + 1, y + 10, 2, 16, leg); R(x + w - 3, y + 10, 2, 16, leg);
-}
-function drawers(x, y, dim) {
-  R(x, y, 14, 20, dim ? "#8f7a63" : "#b98a5a");
-  for (let i = 0; i < 3; i++) { R(x, y + 6 * i + 5, 14, 1, dim ? "#6d5c4a" : "#8a6440"); R(x + 6, y + 6 * i + 2, 3, 1, "#ddd"); }
-  R(x + 1, y + 20, 2, 1, "#111"); R(x + 11, y + 20, 2, 1, "#111");
-}
-function chairBack(x, y) {             // chair seen from behind
-  R(x - 6, y, 12, 13, "#1d1f24"); R(x - 5, y + 1, 10, 11, "#2b2e35");
-  R(x - 1, y + 13, 2, 5, "#555"); R(x - 6, y + 18, 12, 1, "#777");
-  R(x - 7, y + 19, 2, 2, "#111"); R(x + 5, y + 19, 2, 2, "#111");
+function meetingRoom() {
+  floorQuad(0, 0, 5.6, 3.6, "#e4e8f2");
+  cube(1.2, 1.1, 3.2, 1.4, 26, 0, "#ead3b9");
+  for (const x of [1.4, 2.5, 3.6]) { cube(x, 0.45, 0.5, 0.45, 16, 0, "#9a8fb5"); }
+  cube(0.5, 0.2, 0.25, 3.0, 70, 0, "#ffffff");                   // whiteboard on the side
+  for (const x of [1.4, 2.5, 3.6]) { cube(x, 2.75, 0.5, 0.45, 16, 0, "#9a8fb5"); }
+  // glass walls
+  const glass = "rgba(190,225,245,.32)", frame = "#6d5a68";
+  poly([iso(0, 3.6, 0), iso(5.6, 3.6, 0), iso(5.6, 3.6, 110), iso(0, 3.6, 110)], glass, frame, 1.5);
+  poly([iso(5.6, 0, 0), iso(5.6, 2.4, 0), iso(5.6, 2.4, 110), iso(5.6, 0, 110)], glass, frame, 1.5);
+  cube(5.55, 2.4, 0.08, 0.08, 110, 0, "#6d5a68");
+  cube(5.55, 3.52, 0.08, 0.08, 110, 0, "#6d5a68");
 }
 
-function monitor(x, y, w, state, seed) {
-  // state: off | lock | idle | busy | hot
-  R(x, y, w, 10, "#151515");
-  const inner = { off:"#0c0c0c", lock:"#1b2a4a", idle:"#dfe7f1", busy:"#eef3fa", hot:"#ffd9d4" }[state];
-  R(x + 1, y + 1, w - 2, 8, inner);
-  if (state === "busy" || state === "hot") {            // scrolling code lines
-    for (let i = 0; i < 4; i++) {
-      const len = 3 + ((seed * 7 + i * 5 + (tick >> 1)) % (w - 6));
-      R(x + 2, y + 2 + i * 2, Math.min(len, w - 4), 1, i % 2 ? "#5b8cff" : "#3a3f55");
-    }
-  } else if (state === "idle") {
-    R(x + 2, y + 2, w - 4, 1, "#9fb0c8"); R(x + 2, y + 4, (w - 4) >> 1, 1, "#9fb0c8");
-  } else if (state === "lock") {
-    R(x + (w >> 1) - 1, y + 4, 3, 3, "#8fb4ff");
+function deskAt(x, y, w, d, base = "#ecc9a2", h = 30) {
+  for (const [lx, ly] of [[x + 0.05, y + 0.05], [x + 0.05, y + d - 0.15], [x + w - 0.15, y + d - 0.15]]) cube(lx, ly, 0.1, 0.1, h - 4, 0, "#8d7a72");
+  cube(x + w - 0.65, y + 0.1, 0.55, d - 0.2, h - 4, 0, shade(base, -0.06));   // drawers
+  cube(x, y, w, d, 4, h - 4, base);
+}
+function chairAt(cx, cy, base = "#5d4a62", facing = "front") {
+  cube(cx - 0.05, cy - 0.05, 0.1, 0.1, 14, 0, "#857a85");
+  cube(cx - 0.32, cy - 0.3, 0.64, 0.6, 5, 14, base);
+  if (facing === "front") cube(cx - 0.32, cy - 0.42, 0.64, 0.12, 28, 17, base);
+  else cube(cx - 0.32, cy + 0.3, 0.64, 0.12, 28, 17, base);
+}
+function monitorBack(x, y, w, state) {
+  cube(x + w / 2 - 0.06, y + 0.02, 0.12, 0.08, 6, 30, "#4a4350");           // stand
+  cube(x, y, w, 0.09, 24, 34, "#3d3541");
+  const glow = { busy:"#7fb2ff", hot:"#ff6b6b", idle:"#d7dfef", lock:"#7b8bc0" }[state];
+  if (glow) poly([iso(x, y, 58), iso(x + w, y, 58), iso(x + w, y + 0.09, 58), iso(x, y + 0.09, 58)], glow, glow, 2);
+}
+
+function leftCluster() {
+  g.globalAlpha = 0.5;
+  for (const y of [5.4, 8.4]) {
+    for (const cx of [1.4, 3.0, 4.6]) chairAt(cx, y - 0.55, "#7d7480");
+    deskAt(0.6, y, 4.8, 1.1, "#d9c6b3");
+    for (const cx of [1.4, 3.0, 4.6]) monitorBack(cx - 0.55, y + 0.3, 1.1, null);
   }
-  R(x + (w >> 1) - 1, y + 10, 2, 2, "#222"); R(x + (w >> 1) - 4, y + 12, 8, 1, "#222");
+  g.globalAlpha = 1;
 }
 
-// ---------- cats: drawn at full canvas resolution (2x the room grid) ----------
-const P = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+function frontRow() {
+  deskAt(7.8, 7.8, 8.3, 1.1, "#ecc9a2");
+  cube(8.4, 8.0, 0.35, 0.35, 12, 30, "#e5d3b5"); cube(8.45, 8.05, 0.25, 0.25, 3, 42, "#ffffff");   // snack jar
+  cube(9.6, 8.1, 0.8, 0.45, 10, 30, "#e0474c");                                                    // red bag
+  cube(11.4, 8.0, 0.6, 0.6, 16, 30, "#d7a56d"); cube(12.3, 7.95, 0.55, 0.5, 22, 30, "#ffffff");   // boxes
+  cube(13.6, 8.1, 0.6, 0.4, 9, 30, "#efe6da");
+  chairAt(9.2, 9.5, "#5d4a62", "back"); chairAt(14.6, 9.5, "#5d4a62", "back");
+}
+
+function props() {
+  // plants
+  for (const [x, y] of [[16.1, 0.4], [0.35, 10.1], [6.3, 0.4]]) {
+    cube(x, y, 0.55, 0.55, 14, 0, "#e8879f");
+    blob(x + 0.28, y + 0.28, 30, 13, "#6dbf7f"); blob(x + 0.1, y + 0.3, 24, 9, "#58a86c"); blob(x + 0.45, y + 0.2, 38, 9, "#7fd190");
+  }
+  // water cooler
+  cube(16.2, 10.0, 0.6, 0.6, 38, 0, "#ffffff");
+  blob(16.5, 10.3, 52, 9, "rgba(120,190,240,.85)");
+  // bins
+  cube(7.1, 5.5, 0.45, 0.45, 14, 0, "#9a9098");
+  // rug under the team desks
+  // (drawn earlier in drawScene)
+}
+
+// =====================================================================
+//  Cats (pixel art drawn on device pixels so they stay crisp)
+// =====================================================================
+let PEN = { ctx: g, ox: 0, oy: 0, s: 1 };
+const P = (x, y, w, h, c) => {
+  const { ctx, ox, oy, s } = PEN;
+  const x0 = Math.round(ox + x * s), y0 = Math.round(oy + y * s);
+  const x1 = Math.round(ox + (x + w) * s), y1 = Math.round(oy + (y + h) * s);
+  ctx.fillStyle = c; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+};
 function ell(cx, cy, rx, ry, c) {
   for (let dy = -ry; dy <= ry; dy++) {
     const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)));
@@ -235,19 +381,21 @@ function ear(tipX, tipY, l, r, baseY, c) {
     P(a, y, Math.max(1, Math.round(b - a) + 1), 1, c);
   }
 }
-const hiRes = fn => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); fn(); g.restore(); };
+function withPen(ctx, ox, oy, s, fn) {
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const prev = PEN; PEN = { ctx, ox, oy, s }; fn(); PEN = prev;
+  ctx.restore();
+}
 
 // mood: "work" | "hot" | "sleep"
 function drawCat(id, cx, cy, mood) {
   const c = CATS[id];
   const ink = "#2a2024";
-  // ears
   for (const s of [-1, 1]) {
     ear(cx + s * 10, cy - 18, cx + s * 14, cx + s * 2, cy - 4, c.line);
     ear(cx + s * 10, cy - 17, cx + s * 13, cx + s * 3, cy - 4, c.fur);
     ear(cx + s * 10, cy - 13, cx + s * 11, cx + s * 6, cy - 6, c.ear);
   }
-  // head
   ell(cx, cy, 14, 11, c.line);
   ell(cx, cy, 13, 10, c.fur);
   if (c.fluffy) {
@@ -266,25 +414,21 @@ function drawCat(id, cx, cy, mood) {
   if (c.blaze) { P(cx - 1, cy - 10, 3, 7, c.blaze); P(cx - 3, cy - 3, 7, 3, c.blaze); ell(cx, cy + 5, 7, 4, c.blaze); }
   if (c.muzzle) ell(cx, cy + 5, 6, 3, c.muzzle);
 
-  // eyes
   for (const s of [-1, 1]) {
     const ex = cx + s * 6, ey = cy + 1;
     if (mood === "sleep") {
       P(ex - 3, ey, 1, 1, ink); P(ex - 2, ey + 1, 5, 1, ink); P(ex + 3, ey, 1, 1, ink);
-    } else if (mood === "hot") {                       // >  <
+    } else if (mood === "hot") {
       for (let i = 0; i < 3; i++) { P(ex + s * (2 - i) - 1, ey - 2 + i, 2, 1, ink); P(ex + s * (2 - i) - 1, ey + 2 - i, 2, 1, ink); }
     } else {
       ell(ex, ey, 3, 4, c.eye);
       ell(ex, ey + 1, 2, 2, "#111");
       P(ex - 2, ey - 3, 2, 2, "#fff"); P(ex + 1, ey + 2, 1, 1, "#fff");
       if (c.lashes) { const ox = s < 0 ? ex - 5 : ex + 4; P(ox, ey - 2, 2, 1, ink); P(ox + (s < 0 ? -1 : 1), ey - 3, 1, 1, ink); }
-      if (c.grumpy) P(ex - 3, ey - 4, 7, 3, c.fur);     // heavy eyelids
+      if (c.grumpy) P(ex - 3, ey - 4, 7, 3, c.fur);
     }
-    if (c.grumpy) {                                     // angry brows, low at the middle
-      for (let i = 0; i < 3; i++) P(ex + s * (2 - i * 2) - 1, ey - 5 + i, 2, 1, ink);
-    }
+    if (c.grumpy) for (let i = 0; i < 3; i++) P(ex + s * (2 - i * 2) - 1, ey - 5 + i, 2, 1, ink);
   }
-  // nose + mouth
   P(cx - 1, cy + 4, 3, 1, "#ef8399"); P(cx, cy + 5, 1, 1, "#ef8399");
   const m = "#5b3b3f";
   if (c.happy && mood !== "sleep") {
@@ -295,122 +439,138 @@ function drawCat(id, cx, cy, mood) {
     P(cx - 3, cy + 6, 1, 1, m); P(cx - 2, cy + 7, 2, 1, m); P(cx, cy + 6, 1, 1, m); P(cx + 1, cy + 7, 2, 1, m); P(cx + 3, cy + 6, 1, 1, m);
   }
   if (c.blush) { P(cx - 11, cy + 4, 3, 1, c.blush); P(cx + 9, cy + 4, 3, 1, c.blush); }
-  if (c.whisk) for (const s of [-1, 1]) {
-    const x = s < 0 ? cx - 19 : cx + 14;
-    P(x, cy + 4, 6, 1, c.whisk); P(x, cy + 6, 6, 1, c.whisk);
-  }
+  if (c.whisk) for (const s of [-1, 1]) { const x = s < 0 ? cx - 19 : cx + 14; P(x, cy + 4, 6, 1, c.whisk); P(x, cy + 6, 6, 1, c.whisk); }
   if (c.collar) { P(cx - 8, cy + 10, 17, 2, c.collar); ell(cx, cy + 12, 2, 2, "#f9c9d8"); P(cx, cy + 12, 1, 1, c.collar); }
   if (mood === "hot") { P(cx + 15, cy - 7, 2, 1, "#7cc4ff"); P(cx + 14, cy - 6, 4, 3, "#7cc4ff"); P(cx + 15, cy - 5, 1, 1, "#fff"); }
 }
 
-function drawPaws(id, cx, topY, typing) {
+// paws hooked over the monitor's top edge (the edge slopes down to the right)
+function drawPaws(id, topY, typing) {
   const c = CATS[id];
   for (const s of [-1, 1]) {
     const up = typing && ((tick >> 1) + (s > 0 ? 1 : 0)) % 2 ? 1 : 0;
-    const px = cx + s * 10, py = topY - 2 - up;
+    const px = s * 10, py = topY - 2 - up + s * 5;
     P(px - 3, py, 7, 4, c.line); P(px - 2, py + 1, 5, 2, c.fur);
     P(px - 1, py + 3, 1, 1, c.line); P(px + 1, py + 3, 1, 1, c.line);
   }
 }
 
-function led(x, y, on) { R(x, y, 2, 2, on ? "#3ecf8e" : "#ef5b5b"); }
+function drawZzz() {
+  const d = (tick >> 1) % 6, c = "#6b5a8a";
+  for (const [x, y, n] of [[17, -16 - d, 6], [24, -24 - d, 4]]) {
+    P(x, y, n, 1, c); P(x, y + n - 1, n, 1, c);
+    for (let i = 1; i < n - 1; i++) P(x + n - 1 - i, y + i, 1, 1, c);
+  }
+}
 
-function drawSeat(id, m) {
-  const s = SEATS[id];
+// small cat portraits for the chat (data URLs, cached)
+const ICONS = {};
+function catIcon(seat) {
+  if (!CATS[seat]) return "";
+  if (ICONS[seat]) return ICONS[seat];
+  const c = document.createElement("canvas"); c.width = c.height = 88;
+  withPen(c.getContext("2d"), 44, 50, 2, () => drawCat(seat, 0, 0, "work"));
+  return ICONS[seat] = c.toDataURL();
+}
+const avatar = (seat, cls = "") => CATS[seat] ? `<img class="${cls}" src="${catIcon(seat)}" alt="">` : `<span class="ph ${cls}">👤</span>`;
+
+// =====================================================================
+//  Scene
+// =====================================================================
+function seatState(m) {
   const online = m && m.online;
-  const state = !online ? "off" : (m.cpu >= 85 ? "hot" : isBusy(m) ? "busy" : (m.user ? "idle" : "lock"));
-  const seed = Number(id);
-  const typing = online && m.user && isBusy(m);
-  const bob = typing ? ((tick + seed) % 4 < 2 ? 0 : 1) : 0;
-
-  // cat sits behind the desk peeking over its monitor; empty chair when nobody is logged in
-  const monTop = s.y + 6;
-  const hasCat = online && m.user;
-  const mood = !hasCat ? null : m.cpu >= 85 ? "hot" : isBusy(m) ? "work" : "sleep";
-  if (hasCat) hiRes(() => drawCat(id, s.x * 2, monTop * 2 - 13 + bob, mood));
-  else R(s.x - 6, s.y + 1, 12, 8, "#1d1f24");
-  monitor(s.x - 9, monTop, 18, state, seed);
-  if (hasCat && mood !== "sleep") hiRes(() => drawPaws(id, s.x * 2, monTop * 2, typing));
-  led(s.x + 8, monTop + 11, online);
-  // little effects
-  if (hasCat && mood === "sleep") {                     // zzz
-    const zy = (s.y - 8 - ((tick >> 1) % 6)) * 2, zx = (s.x + 9) * 2, zc = "#4a5a7a";
-    hiRes(() => {
-      for (const [x, y, n] of [[zx, zy, 6], [zx + 7, zy - 6, 4]]) {   // a big z and a small z
-        P(x, y, n, 1, zc); P(x, y + n - 1, n, 1, zc);
-        for (let i = 1; i < n - 1; i++) P(x + n - 1 - i, y + i, 1, 1, zc);
-      }
-    });
-  }
-  if (online && m.cpu >= 85 && tick % 6 < 3) R(s.x - 1, s.y - 16, 2, 4, "#ef5b5b"), R(s.x - 1, s.y - 11, 2, 1, "#ef5b5b");
-  if (id === String(selected && seatOf(selected))) {    // selection marker
-    R(s.x - 12, s.y + 34, 24, 1, "#5b8cff");
-  }
+  const hasCat = !!(online && m.user);
+  return {
+    online, hasCat,
+    mood: !hasCat ? null : m.cpu >= 85 ? "hot" : isBusy(m) ? "work" : "sleep",
+    screen: !online ? null : m.cpu >= 85 ? "hot" : isBusy(m) ? "busy" : (m.user ? "idle" : "lock"),
+    typing: hasCat && isBusy(m),
+  };
 }
 
-function drawFurniture() {
-  // ---- right cluster (monitored) ----
-  deskH(175, 82, 125, false);                           // back desk row (seats 2,4,1,3)
-  drawers(178, 92); drawers(256, 92);
-  // number tags on desk front
-  // front desk (no machines)
-  deskH(175, 128, 130, false);
-  drawers(178, 138); drawers(280, 138);
-  R(198, 120, 8, 10, "#c9b38f"); R(199, 118, 6, 2, "#ddd");          // snack jar
-  R(222, 122, 14, 6, "#d62f2f"); R(224, 120, 8, 3, "#e94a4a");      // red bag
-  R(246, 118, 10, 10, "#c69a62"); R(260, 116, 10, 12, "#f1f1f1");  // boxes / white bag
-  R(277, 121, 10, 7, "#e9e3d8");
-  chairBack(212, 140); chairBack(300, 140);
-  R(160, 132, 9, 14, "#8d9296"); R(160, 131, 9, 2, "#a4a9ad");     // trash bin
-  R(160, 80, 8, 12, "#8d9296");
-
-  // ---- left cluster (not monitored yet: dimmed) ----
-  g.globalAlpha = 0.45;
-  deskH(20, 76, 110, true); drawers(24, 86, true); drawers(110, 86, true);
-  deskH(8, 118, 120, true); drawers(12, 128, true); drawers(108, 128, true);
-  for (const [x, y] of [[40,66],[70,66],[100,66],[30,108],[62,108],[95,108]]) {
-    R(x - 6, y - 2, 12, 8, "#1d1f24"); monitor(x - 8, y + 3, 16, "off", 0);
+function drawSeat(id) {
+  const { x, y } = SEATS[id], w = 1.8, d = 1.1;
+  const m = assignments[id];
+  const st = seatState(m);
+  const cx = x + 0.9, cy = y - 0.55;
+  if (m && m.hostname === selected) {
+    poly([iso(cx - 0.8, cy - 0.8), iso(cx + 0.8, cy - 0.8), iso(cx + 0.8, cy + 0.8), iso(cx - 0.8, cy + 0.8)], "rgba(91,140,255,.18)", "#5b8cff", 2);
   }
-  R(132, 118, 10, 18, "#f2f2f2"); R(133, 120, 8, 1, "#ccc");        // air purifier
-  g.globalAlpha = 1;
-}
+  chairAt(cx, cy, "#5d4a62");
 
-let assignments = {};
-const seatOf = host => Object.keys(assignments).find(k => assignments[k] && assignments[k].hostname === host);
+  const [hx, top] = iso(cx, y + 0.3, 58);
+  const hy = top - 26;
+  HEADS[id] = { hx, hy };
+  const bob = st.typing && (tick + Number(id)) % 4 < 2 ? 1 : 0;
+  if (st.hasCat) withPen(g, hx * K, (hy + bob * 2) * K, 2 * K, () => drawCat(id, 0, 0, st.mood));
+
+  deskAt(x, y, w, d);
+  cube(x + 0.25, y + 0.55, 0.9, 0.28, 2, 30, "#f6f1f4");                 // keyboard
+  cube(x + 1.3, y + 0.65, 0.2, 0.2, 7, 30, CATS[id].fur === "#fbf6f7" ? "#f5a3bb" : CATS[id].fur); // mug in the cat's colour
+  monitorBack(x + 0.25, y + 0.3, 1.3, st.screen);
+  cube(x + w - 0.25, y + d - 0.12, 0.12, 0.08, 3, 30, st.online ? "#3ecf8e" : "#ef5b5b");   // power LED
+
+  withPen(g, hx * K, hy * K, 2 * K, () => {
+    if (st.hasCat && st.mood !== "sleep") drawPaws(id, 13, st.typing);
+    if (st.hasCat && st.mood === "sleep") drawZzz();
+    if (st.mood === "hot" && tick % 6 < 3) { P(-1, -33, 2, 6, "#ef5b5b"); P(-1, -25, 2, 2, "#ef5b5b"); }
+  });
+}
 
 function render() {
-  g.setTransform(2, 0, 0, 2, 0, 0);   // room is drawn on a 320x180 grid, cats at full 640x360
-  drawRoom();
-  drawFurniture();
-  for (const id of Object.keys(SEATS)) drawSeat(id, assignments[id]);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.setTransform(K, 0, 0, K, 0, 0);
+  drawShell();
+  floorQuad(7.5, 3.4, 9.2, 3.0, "rgba(232,135,159,.22)", "rgba(232,135,159,.45)");   // team rug
+  meetingRoom();
+  leftCluster();
+  for (const id of SEAT_ORDER) drawSeat(id);
+  frontRow();
+  props();
   tick++;
 }
 
-// ---------- bubbles + cards ----------
-const room = document.getElementById("room");
+// =====================================================================
+//  Overlay: labels, desk numbers, speech bubbles
+// =====================================================================
+const pct = (sx, sy) => `left:${sx / LW * 100}%;top:${sy / LH * 100}%`;
+function layoutLabels() {
+  ov.querySelectorAll(".zone,.wallsign,.num").forEach(e => e.remove());
+  const add = (html) => ov.insertAdjacentHTML("beforeend", html);
+  const [sx, sy] = iso(0.02, 9.35, 118);
+  add(`<div class="wallsign" style="${pct(sx, sy)}">🐾 OFFICE</div>`);
+  add(`<div class="zone" style="${pct(...iso(2.8, 1.8, 128))}">ห้องประชุม<small>Meeting</small></div>`);
+  add(`<div class="zone" style="${pct(...iso(3.0, 7.0, 70))}">ยังไม่ได้ติดตั้ง<small>Not monitored</small></div>`);
+  add(`<div class="zone" style="${pct(...iso(16.4, 4.9, 4))}">ทีมแมว<small>4 โต๊ะ</small></div>`);
+  for (const [id, s] of Object.entries(SEATS)) add(`<div class="num" style="${pct(...iso(s.x + 0.9, s.y + 1.1, 12))}">${id}</div>`);
+}
+
+const SAY_MS = 10000;
+const said = {};   // seat -> { text, name, at }
 function renderBubbles() {
-  room.querySelectorAll(".bubble,.num").forEach(b => b.remove());
-  for (const [id, s] of Object.entries(SEATS)) {
-    const n = document.createElement("div"); n.className = "num"; n.textContent = id;
-    n.style.left = (s.x / 320 * 100) + "%"; n.style.top = (88 / 180 * 100) + "%";
-    room.appendChild(n);
-  }
-  for (const [id, s] of Object.entries(SEATS)) {
+  ov.querySelectorAll(".bubble").forEach(b => b.remove());
+  for (const id of SEAT_ORDER) {
+    const h = HEADS[id]; if (!h) continue;
     const m = assignments[id];
+    const say = said[id] && Date.now() - said[id].at < SAY_MS ? said[id] : null;
     const b = document.createElement("div");
     const off = !m || !m.online;
-    b.className = "bubble" + (off ? " off" : "") + (m && m.online && m.cpu >= 85 ? " hot" : "") + (m && m.hostname === selected ? " sel" : "");
-    // stagger bubbles so neighbours don't overlap
-    const lift = { "2": 16, "4": 32, "1": 48, "3": 16 }[id] || 16;
-    b.style.left = (s.x / 320 * 100) + "%";
-    b.style.top  = ((s.y - lift) / 180 * 100) + "%";
-    b.innerHTML = `<b>${id}</b>${m ? esc(m.hostname) + " · " : ""}${esc(doingText(m))}`;
-    b.title = b.textContent;
+    b.className = "bubble" + (say ? " say" : off ? " off" : "") + (!say && m && m.online && m.cpu >= 85 ? " hot" : "") + (m && m.hostname === selected ? " sel" : "");
+    b.style.cssText = pct(h.hx, h.hy - 40);
+    b.innerHTML = say
+      ? `<b>${id}</b>💬 ${esc(say.text)}`
+      : `<b>${id}</b>${m ? esc(m.hostname) + " · " : ""}${esc(doingText(m))}`;
+    b.title = say ? `${say.name}: ${say.text}` : b.textContent;
     if (m) b.onclick = () => select(m.hostname);
-    room.appendChild(b);
+    ov.appendChild(b);
   }
 }
 
+// =====================================================================
+//  Cards
+// =====================================================================
+const seatOf = host => Object.keys(assignments).find(k => assignments[k] && assignments[k].hostname === host);
 function card(m) {
   const ramPct = m.ramTotalGB ? Math.round(m.ramUsedGB / m.ramTotalGB * 100) : 0;
   const user = m.user ? esc(m.user.split("\\").pop()) : "ไม่มีคนล็อกอิน";
@@ -429,21 +589,16 @@ function card(m) {
     ${m.online && m.topProcs?.length ? `<ul>${m.topProcs.map(p => `<li>${esc(p.name)} — ${p.cpu}%</li>`).join("")}</ul>` : ""}
   </div>`;
 }
-
 function renderCards() {
   const grid = document.getElementById("grid");
   const list = [...machines].sort((a, b) => (seatOf(a.hostname) || "9").localeCompare(seatOf(b.hostname) || "9"));
   grid.innerHTML = list.map(card).join("");
   grid.querySelectorAll(".card").forEach(c => c.onclick = () => select(c.dataset.h));
-
   const hint = document.getElementById("hint");
   if (!machines.length) {
-    hint.hidden = false; hint.innerHTML = "ยังไม่มีเครื่องส่งข้อมูลเข้ามา ติดตั้ง agent ที่คอมก่อนนะ · ดูตัวอย่างได้ที่ <a href='?demo' style='color:#8fb4ff'>?demo</a>";
-  } else if (!Object.keys(seatMap).length) {
-    hint.hidden = false; hint.innerHTML = "ตอนนี้จัดเครื่องลงโต๊ะอัตโนมัติ — ตั้งให้ตรงโต๊ะจริงได้ที่ Railway Variables: <code>SEAT_MAP=1=ชื่อเครื่อง,2=ชื่อเครื่อง,3=...,4=...</code>";
+    hint.hidden = false; hint.innerHTML = "ยังไม่มีเครื่องส่งข้อมูลเข้ามา ติดตั้ง agent ที่คอมก่อนนะ · ดูตัวอย่างได้ที่ <a href='?demo' style='color:#f3b6c8'>?demo</a>";
   } else hint.hidden = true;
 }
-
 function select(h) { selected = selected === h ? null : h; renderBubbles(); renderCards(); }
 
 async function refresh() {
@@ -458,11 +613,122 @@ async function refresh() {
   }
 }
 
+// =====================================================================
+//  Team chat
+// =====================================================================
+const SEAT_NAMES = { "1":"แมวส้ม", "2":"แมวดำขาว", "3":"แมวขาว", "4":"แมวเทา" };
+let me = null;
+try { me = JSON.parse(localStorage.getItem("om-me") || "null"); } catch {}
+let lastId = 0, firstLoad = true, chatOk = true;
+const msgsEl = document.getElementById("msgs");
+const fmtTime = t => new Date(t).toLocaleTimeString("th-TH", { hour:"2-digit", minute:"2-digit" });
+
+function renderCompose(err = "") {
+  const box = document.getElementById("compose");
+  if (!me) {
+    box.innerHTML = `
+      <div class="whoami">แนะนำตัวก่อนเริ่มคุย — เลือกแมวประจำโต๊ะของคุณ</div>
+      <div class="pick">
+        ${["1","2","3","4"].map(s => `<input type="radio" name="seat" id="p${s}" value="${s}"><label for="p${s}">${avatar(s)}โต๊ะ ${s}</label>`).join("")}
+        <input type="radio" name="seat" id="p0" value="" checked><label for="p0"><span class="ph">👤</span>แขก</label>
+      </div>
+      <div class="r"><input type="text" id="myName" maxlength="30" placeholder="ชื่อของคุณ"><button id="joinBtn">เข้าแชท</button></div>
+      ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
+    const join = () => {
+      const name = document.getElementById("myName").value.trim();
+      if (!name) return renderCompose("ใส่ชื่อก่อนนะ");
+      const seat = (box.querySelector("input[name=seat]:checked") || {}).value || "";
+      me = { name, seat };
+      localStorage.setItem("om-me", JSON.stringify(me));
+      renderCompose(); pollChat();
+    };
+    document.getElementById("joinBtn").onclick = join;
+    document.getElementById("myName").onkeydown = e => { if (e.key === "Enter") join(); };
+    return;
+  }
+  box.innerHTML = `
+    <div class="whoami">${avatar(me.seat, "")} คุยในชื่อ <b>${esc(me.name)}</b>${me.seat ? ` · โต๊ะ ${me.seat}` : ""} · <a id="changeMe">เปลี่ยน</a></div>
+    <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button id="sendBtn">ส่ง</button></div>
+    ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
+  box.querySelector(".whoami img, .whoami .ph")?.setAttribute("style", "width:22px;height:22px;image-rendering:pixelated");
+  document.getElementById("changeMe").onclick = () => { me = null; localStorage.removeItem("om-me"); renderCompose(); };
+  const input = document.getElementById("msgIn");
+  input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } };
+  document.getElementById("sendBtn").onclick = sendMsg;
+}
+
+async function sendMsg() {
+  const input = document.getElementById("msgIn"), btn = document.getElementById("sendBtn");
+  const text = input.value.trim();
+  if (!text || !me) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/chat", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name: me.name, seat: me.seat, text }) });
+    if (!r.ok) throw new Error();
+    input.value = "";
+    await pollChat();
+  } catch {
+    renderCompose("ส่งไม่สำเร็จ ลองใหม่อีกครั้ง");
+    document.getElementById("msgIn").value = text;
+  }
+  btn.disabled = false;
+  document.getElementById("msgIn")?.focus();
+}
+
+function addMessages(list) {
+  if (!list.length) return;
+  const nearBottom = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 60;
+  msgsEl.querySelector(".none")?.remove();
+  for (const m of list) {
+    const mine = me && m.name === me.name;
+    msgsEl.insertAdjacentHTML("beforeend", `
+      <div class="msg ${mine ? "mine" : ""}">
+        <div class="av">${CATS[m.seat] ? `<img src="${catIcon(m.seat)}" style="width:36px;height:36px" alt="">` : "👤"}</div>
+        <div class="body">
+          <div class="meta"><b>${esc(m.name)}</b>${m.seat ? `โต๊ะ ${m.seat} · ` : ""}${fmtTime(m.t)}</div>
+          <div class="text">${esc(m.text)}</div>
+        </div>
+      </div>`);
+    if (!firstLoad && m.seat) said[m.seat] = { text: m.text, name: m.name, at: Date.now() };
+  }
+  if (nearBottom || firstLoad) msgsEl.scrollTop = msgsEl.scrollHeight;
+}
+
+function renderOnline(list) {
+  const el = document.getElementById("online");
+  el.innerHTML = list.length
+    ? list.map(v => `<span class="chip">${avatar(v.seat)}<i></i>${esc(v.name)}</span>`).join("")
+    : `<span style="color:var(--dim)">ยังไม่มีใครออนไลน์ในแชท</span>`;
+}
+
+async function pollChat() {
+  try {
+    const q = new URLSearchParams({ since: lastId });
+    if (me) { q.set("name", me.name); q.set("seat", me.seat || ""); }
+    const r = await fetch("/api/chat?" + q).then(r => { if (!r.ok) throw new Error(); return r.json(); });
+    addMessages(r.messages);
+    for (const m of r.messages) lastId = Math.max(lastId, m.id);
+    renderOnline(r.online);
+    firstLoad = false;
+    if (!chatOk) { chatOk = true; document.getElementById("chatState").textContent = ""; }
+    renderBubbles();
+  } catch {
+    chatOk = false;
+    document.getElementById("chatState").textContent = "ต่อแชทไม่ได้";
+  }
+}
+
+// =====================================================================
 document.getElementById("demoTag").hidden = !DEMO;
-refresh();
-setInterval(refresh, DEMO ? 2000 : 5000);
-setInterval(render, 150);
+fit();
+window.addEventListener("resize", () => { fit(); render(); renderBubbles(); });
 render();
+refresh();
+renderCompose();
+pollChat();
+setInterval(refresh, DEMO ? 2000 : 5000);
+setInterval(pollChat, 2000);
+setInterval(render, 150);
 </script>
 </body>
 </html>
