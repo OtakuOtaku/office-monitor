@@ -658,14 +658,14 @@ async function refresh() {
     history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : ""));
   }
 })();
-let dev = null, mySeat = "", devUser = "";
+let dev = null, mySeat = "", devUser = "", devBad = "";
 try { dev = JSON.parse(localStorage.getItem("om-dev") || "null"); } catch {}
 async function whoami() {
   if (!dev) return;
   try {
     const r = await fetch("/api/whoami?" + new URLSearchParams(dev)).then(r => r.json());
     if (r.ok) { dev.pc = r.pc; mySeat = r.seat || ""; devUser = (r.user || "").split("\\").pop(); }
-    else { dev = null; localStorage.removeItem("om-dev"); }
+    else { devBad = dev.pc; dev = null; localStorage.removeItem("om-dev"); }
   } catch {}
 }
 const devParams = () => dev ? { pc: dev.pc, k: dev.k } : {};
@@ -680,7 +680,9 @@ function renderCompose(err = "") {
   const box = document.getElementById("compose");
   const where = dev
     ? (mySeat ? `เครื่องนี้คือ <b>${esc(dev.pc)}</b> · โต๊ะ ${mySeat}` : `เครื่องนี้คือ <b>${esc(dev.pc)}</b> · ยังไม่มีโต๊ะประจำ`)
-    : `เข้าแบบแขก · ถ้าจะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด <b>Office Monitor</b> บนเดสก์ท็อปของเครื่องนั้น`;
+    : devBad
+    ? `<span class="err">ทางลัดของ <b>${esc(devBad)}</b> ใช้ไม่ได้ (Token ไม่ตรงกับ AGENT_TOKEN บน Railway) ให้รัน shortcut.ps1 ใหม่ด้วย Token ที่ถูกต้อง</span> · ตอนนี้เข้าแบบแขก`
+    : `เข้าแบบแขก · ถ้าจะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด <b>Office Monitor</b> บนเดสก์ท็อปของเครื่องนั้น (ต้องเป็นเบราว์เซอร์เดียวกับที่ใช้แชท)`;
   if (!me) {
     box.innerHTML = `
       <div class="whoami" style="align-items:flex-start">${CATS[mySeat] ? `<img src="${catIcon(mySeat)}" style="width:40px;height:40px;image-rendering:pixelated">` : ""}<span>${where}</span></div>
@@ -699,6 +701,7 @@ function renderCompose(err = "") {
   }
   box.innerHTML = `
     <div class="whoami">${avatar(mySeat, "", me.name)} คุยในชื่อ <b>${esc(me.name)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : dev ? ` · ${esc(dev.pc)}` : " · แขก"} · <a id="changeMe">เปลี่ยนชื่อ</a></div>
+    ${!dev ? `<div class="whoami">${devBad ? `<span class="err">ทางลัดของ ${esc(devBad)} ใช้ไม่ได้ (Token ไม่ตรง) ให้รัน shortcut.ps1 ใหม่</span>` : `เป็นแขกอยู่ · จะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด Office Monitor บนเดสก์ท็อป`}</div>` : ""}
     <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button id="sendBtn">ส่ง</button></div>
     ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
   box.querySelector(".whoami img, .whoami .ph")?.setAttribute("style", "width:22px;height:22px;image-rendering:pixelated");
