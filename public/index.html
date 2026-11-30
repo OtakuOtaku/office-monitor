@@ -331,7 +331,8 @@ const DRAW_ORDER = ["5", "6", "7", "8", "9", "10", "2", "4", "1", "3"];   // bac
 const HEADS = {};      // seat -> { hx, hy } screen position of the cat head (logical px)
 let PLACE_HEADS = [];  // cats away from their desk (meeting, lunch, toilet, home, mall): [{ username, name, hx, hy, s }]
 // floating islands outside the office: screen offset (logical px) added to iso() of their own small floor
-const DEPT_OFF = [-54, 410], HOME_OFF = [-262, 352], MALL_OFF = [446, -44], BEACH_OFF = [316, 462], SICK_OFF = [488, 328];
+// layout (user's sketch): sick leave left, home under it, beach bottom middle, department building bottom right (along the office's right side), mall top right
+const DEPT_OFF = [446, 410], HOME_OFF = [-264, 395], MALL_OFF = [446, -44], BEACH_OFF = [-4, 450], SICK_OFF = [-294, 245];
 
 const cv = document.getElementById("cv");
 const g = cv.getContext("2d");
@@ -587,24 +588,31 @@ function deptProp(k, x, y) {
                      poly([iso(x + 0.4, y + 0.17, 20), iso(x + 0.6, y + 0.17, 28), iso(x + 0.75, y + 0.17, 24), iso(x + 0.88, y + 0.17, 32)], null, "#e0474c", 1.5); }   // chart going up
 }
 const DEPT_ROOM = 1.8;                     // size of one department room (world units)
-const deptRows = () => Math.max(1, Math.ceil(DEPT_LIST.length / 4));
-const deptRowDepth = () => 2 * DEPT_ROOM / deptRows();   // the building keeps its size; more rows = shallower rooms
+// 2 lines of rooms side by side (x), rooms run along y; the building keeps its size, more rooms = shorter rooms
+const deptPerLine = () => Math.max(1, Math.ceil(DEPT_LIST.length / 2));
+const deptLen = () => 4 * DEPT_ROOM / deptPerLine();
+// room n: line 0 = back (x 0..R), line 1 = front; in a line the first room is on the left of the screen (largest y)
+function deptRoomAt(n) {
+  const R = DEPT_ROOM, per = deptPerLine(), L = deptLen(), line = Math.floor(n / per), i = n % per;
+  return { x: line * R, y: (per - 1 - i) * L, line, L };
+}
 function deptBuilding() {
   if (!DEPT_LIST.length) return;
-  const R = DEPT_ROOM, rows = deptRows(), RD = deptRowDepth();
-  island(DEPT_OFF, 4 * R, 2 * R, "#efe7f1", () => {
-    cube(0, -0.1, 4 * R, 0.1, 34, 0, "#ead7e4");                          // back walls
-    cube(-0.1, 0, 0.1, 2 * R, 34, 0, "#dcc3d4");
-    const away = at("dept"), most = rows > 2 ? 2 : 3;
-    DEPT_LIST.forEach((d, n) => {
-      const x = (n % 4) * R, y = Math.floor(n / 4) * RD, row = Math.floor(n / 4);
-      floorQuad(x + 0.04, y + 0.04, R - 0.08, RD - 0.08, d.color);
-      deptProp(d.prop, x, y);
-      away.filter(u => STATUSES[u.username].place === d.key).slice(0, most)
-        .forEach((u, i) => placeCat(u, x + [0.5, 1.25, 0.95][i], y + RD * [0.56, 0.62, 0.84][i], 22, rows > 2 ? 0.9 : 1.0, DEPT_OFF));
-      if (n % 4 < 3) cube(x + R - 0.03, y, 0.06, RD, 16, 0, "#d9c2d2");     // wall to the next room
-      if (row < rows - 1) cube(x + 0.75, y + RD - 0.03, R - 0.75, 0.06, 12, 0, "#d9c2d2");   // wall to the row in front (doorway on the left)
-    });
+  const R = DEPT_ROOM, per = deptPerLine(), L = deptLen();
+  island(DEPT_OFF, 2 * R, 4 * R, "#efe7f1", () => {
+    cube(0, -0.1, 2 * R, 0.1, 34, 0, "#ead7e4");                          // back walls
+    cube(-0.1, 0, 0.1, 4 * R, 34, 0, "#dcc3d4");
+    const away = at("dept"), most = per > 4 ? 2 : 3, sc = per > 4 ? 0.9 : 1.0;
+    DEPT_LIST.map((d, n) => ({ d, ...deptRoomAt(n) }))
+      .sort((p, q) => (p.x + p.y) - (q.x + q.y) || p.x - q.x)            // back to front
+      .forEach(({ d, x, y, line }) => {
+        floorQuad(x + 0.04, y + 0.04, R - 0.08, L - 0.08, d.color);
+        deptProp(d.prop, x, y);
+        away.filter(u => STATUSES[u.username].place === d.key).slice(0, most)
+          .forEach((u, i) => placeCat(u, x + [0.5, 1.25, 0.95][i], y + L * [0.56, 0.62, 0.84][i], 22, sc, DEPT_OFF));
+        if (y + L < 4 * R - 0.01) cube(x, y + L - 0.03, R, 0.06, 16, 0, "#d9c2d2");          // wall to the next room on the left
+        if (line === 0) cube(x + R - 0.03, y + 0.7, 0.06, L - 0.7, 12, 0, "#d9c2d2");          // wall to the front line (doorway at the back)
+      });
   });
 }
 
@@ -624,7 +632,7 @@ function drawSun(cx, cy) {
 
 // 🏠 WFH: a little house
 function homeIsland() {
-  drawSun(46, 432);
+  drawSun(250, 528);
   island(HOME_OFF, 3.4, 3.4, "#b4e0a6", () => {
     floorQuad(1.2, 1.9, 0.5, 1.5, "#e9dcc6");                           // path
     cube(0.3, 0.3, 2.1, 1.6, 42, 0, "#fff3e0");                          // walls
@@ -769,13 +777,13 @@ function layoutLabels() {
   add(`<div class="zone" style="${pct(...iso(16.4, 4.9, 4))}">ทีมแมว</div>`);
   const offPct = (off, x, y, z) => { const [a, b] = iso(x, y, z); return pct(a + off[0], b + off[1]); };
   add(`<div class="zone" style="${pct(...iso(10.1, 10.6, 4))}">🍚 ห้องอาหาร</div>`);
-  if (DEPT_LIST.length) add(`<div class="zone" style="${offPct(DEPT_OFF, -0.1, 2 * DEPT_ROOM, 52)}">🏢 อาคารแผนก</div>`);
-  DEPT_LIST.forEach((d, n) => {                                           // signs: first row on the back wall, other rows on the wall behind them
-    const x = (n % 4 + 0.5) * DEPT_ROOM, row = Math.floor(n / 4);
-    add(`<div class="dsign" style="${row ? offPct(DEPT_OFF, x + 0.35, row * deptRowDepth(), 20) : offPct(DEPT_OFF, x, 0, 40)}">${esc(d.name)}</div>`);
+  if (DEPT_LIST.length) add(`<div class="zone" style="${offPct(DEPT_OFF, 0, 0, 64)}">🏢 อาคารแผนก</div>`);
+  DEPT_LIST.forEach((d, n) => {                                           // signs: back line on the back wall, front line on the building's front edge
+    const r = deptRoomAt(n);
+    add(`<div class="dsign" style="${r.line ? offPct(DEPT_OFF, 2 * DEPT_ROOM, r.y + r.L / 2, -8) : offPct(DEPT_OFF, 0, r.y + r.L / 2, 40)}">${esc(d.name)}</div>`);
   });
   add(`<div class="zone" style="${pct(...iso(15.2, 10.4, 4))}">🚻 ห้องน้ำ</div>`);
-  add(`<div class="zone" style="${offPct(HOME_OFF, 1.4, 1.1, 96)}">🏠 บ้าน <small>WFH</small></div>`);
+  add(`<div class="zone" style="${offPct(HOME_OFF, 3.4, 3.4, -18)}">🏠 บ้าน <small>WFH</small></div>`);
   add(`<div class="zone" style="${offPct(MALL_OFF, 1.8, 1.0, 104)}">🛍️ ห้าง <small>ออกไปข้างนอก</small></div>`);
   add(`<div class="zone" style="${offPct(BEACH_OFF, 5.0, 3.6, -16)}">🏖️ ลาพักร้อน</div>`);
   add(`<div class="zone" style="${offPct(SICK_OFF, 2.6, 2.6, -18)}">🏥 ลาป่วย</div>`);
