@@ -337,9 +337,10 @@ const server = http.createServer((req, res) => {
         const online = !!pr && now - pr.lastSeen < ONLINE_MS;
         return { ...publicUser(u), online, visible: online && pr.visible };
       }),
-      messages: since ? chat.filter((m) => m.id > since) : chat.slice(-100),
+      // members only see their own tasks, and task notes in the chat only reach the two people on the task (msg.to)
+      messages: (since ? chat.filter((m) => m.id > since) : chat.slice(-100)).filter((m) => admin || !m.to || m.to.includes(me.username)),
       statuses: [...statuses.values()],
-      tasks,
+      tasks: admin ? tasks : tasks.filter((t) => t.assignee === me.username || t.by === me.username),
       now,
       today: thaiToday(),
     });
@@ -428,7 +429,7 @@ const server = http.createServer((req, res) => {
       tasks.push(t);
       if (tasks.length > 2000) { const i = tasks.findIndex((x) => x.status === "done"); tasks.splice(i < 0 ? 0 : i, 1); }
       saveTasks();
-      addChat({ user: me.username, sys: true, text: `📋 สั่งงาน "${t.title}" ให้ ${nameOf(assignee)}${due ? ` (ส่ง ${thaiDate(due)})` : ""}${t.priority === "urgent" ? " 🔥 ด่วน" : ""}` });
+      addChat({ user: me.username, sys: true, to: [assignee, me.username], text: `📋 สั่งงาน "${t.title}" ให้ ${nameOf(assignee)}${due ? ` (ส่ง ${thaiDate(due)})` : ""}${t.priority === "urgent" ? " 🔥 ด่วน" : ""}` });
       if (assignee !== me.username) pushTo([assignee], ["task"], { title: `📋 งานใหม่จาก ${me.name}${t.priority === "urgent" ? " 🔥 ด่วน" : ""}`,
         body: t.title + (due ? ` · ส่ง ${thaiDate(due)}` : ""), url: "/?tab=tasks&task=" + t.id, tag: "task-" + t.id });
       send(res, 200, t);
@@ -440,7 +441,7 @@ const server = http.createServer((req, res) => {
       const t = tasks.find((x) => x.id === Number(tm[1]));
       if (!t) return send(res, 404, { error: "ไม่พบงาน" });
       const act = tm[2], mine = t.assignee === me.username, text = str(b.text, 1000);
-      const note = (msg) => addChat({ user: me.username, sys: true, text: msg });
+      const note = (msg) => addChat({ user: me.username, sys: true, to: [t.assignee, t.by], text: msg });
       const award = (sign) => {                 // fixed points for the assignee when a task is closed
         const u = findUser(t.assignee); if (!u) return;
         if (sign > 0) { t.awarded = TASK_POINTS[t.priority] || 10; u.points = (u.points || 0) + t.awarded; }

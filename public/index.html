@@ -909,7 +909,7 @@ function renderTasks() {
   }
   if (tView.hidden) return;
 
-  const filters = [["mine", "งานของฉัน"], ...(isAdmin() ? [["given", "ที่ฉันสั่ง"]] : []), ["all", "ทั้งหมด"]];
+  const filters = [["mine", "งานของฉัน"], ...(isAdmin() ? [["given", "ที่ฉันสั่ง"], ["all", "ทั้งหมด"]] : [])];   // members only get their own tasks from the server
   const fEl = document.getElementById("tFilters");
   fEl.innerHTML = filters.map(([k, v]) => `<button data-f="${k}" class="${tFilter === k ? "on" : ""}">${v}</button>`).join("")
     + `<button data-f="done" class="${tShowDone ? "on" : ""}">${tShowDone ? "ซ่อน" : "แสดง"}งานที่ปิดแล้ว</button>`;
