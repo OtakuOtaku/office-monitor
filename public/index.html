@@ -616,8 +616,29 @@ async function refresh() {
 // =====================================================================
 //  Team chat
 // =====================================================================
-const SEAT_NAMES = { "1":"แมวส้ม", "2":"แมวดำขาว", "3":"แมวขาว", "4":"แมวเทา" };
-let me = null;
+// Your desk is locked to the machine you open the page on. The desktop shortcut made by the
+// agent installer opens "?pc=HOST&k=KEY"; we keep that in localStorage and remove it from the URL.
+(() => {
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("pc") && qs.get("k")) {
+    localStorage.setItem("om-dev", JSON.stringify({ pc: qs.get("pc"), k: qs.get("k") }));
+    qs.delete("pc"); qs.delete("k");
+    history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : ""));
+  }
+})();
+let dev = null, mySeat = "", devUser = "";
+try { dev = JSON.parse(localStorage.getItem("om-dev") || "null"); } catch {}
+async function whoami() {
+  if (!dev) return;
+  try {
+    const r = await fetch("/api/whoami?" + new URLSearchParams(dev)).then(r => r.json());
+    if (r.ok) { dev.pc = r.pc; mySeat = r.seat || ""; devUser = (r.user || "").split("\\").pop(); }
+    else { dev = null; localStorage.removeItem("om-dev"); }
+  } catch {}
+}
+const devParams = () => dev ? { pc: dev.pc, k: dev.k } : {};
+
+let me = null;   // { name }
 try { me = JSON.parse(localStorage.getItem("om-me") || "null"); } catch {}
 let lastId = 0, firstLoad = true, chatOk = true;
 const msgsEl = document.getElementById("msgs");
@@ -625,20 +646,18 @@ const fmtTime = t => new Date(t).toLocaleTimeString("th-TH", { hour:"2-digit", m
 
 function renderCompose(err = "") {
   const box = document.getElementById("compose");
+  const where = dev
+    ? (mySeat ? `เครื่องนี้คือ <b>${esc(dev.pc)}</b> · โต๊ะ ${mySeat}` : `เครื่องนี้คือ <b>${esc(dev.pc)}</b> · ยังไม่มีโต๊ะประจำ`)
+    : `เข้าแบบแขก · ถ้าจะใช้แมวประจำโต๊ะ ให้เปิดจากทางลัด <b>Office Monitor</b> บนเดสก์ท็อปของเครื่องนั้น`;
   if (!me) {
     box.innerHTML = `
-      <div class="whoami">แนะนำตัวก่อนเริ่มคุย — เลือกแมวประจำโต๊ะของคุณ</div>
-      <div class="pick">
-        ${["1","2","3","4"].map(s => `<input type="radio" name="seat" id="p${s}" value="${s}"><label for="p${s}">${avatar(s)}โต๊ะ ${s}</label>`).join("")}
-        <input type="radio" name="seat" id="p0" value="" checked><label for="p0"><span class="ph">👤</span>แขก</label>
-      </div>
-      <div class="r"><input type="text" id="myName" maxlength="30" placeholder="ชื่อของคุณ"><button id="joinBtn">เข้าแชท</button></div>
+      <div class="whoami" style="align-items:flex-start">${CATS[mySeat] ? `<img src="${catIcon(mySeat)}" style="width:40px;height:40px;image-rendering:pixelated">` : ""}<span>${where}</span></div>
+      <div class="r"><input type="text" id="myName" maxlength="30" placeholder="ชื่อของคุณ" value="${esc(devUser)}"><button id="joinBtn">เข้าแชท</button></div>
       ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
     const join = () => {
       const name = document.getElementById("myName").value.trim();
       if (!name) return renderCompose("ใส่ชื่อก่อนนะ");
-      const seat = (box.querySelector("input[name=seat]:checked") || {}).value || "";
-      me = { name, seat };
+      me = { name };
       localStorage.setItem("om-me", JSON.stringify(me));
       renderCompose(); pollChat();
     };
@@ -647,7 +666,7 @@ function renderCompose(err = "") {
     return;
   }
   box.innerHTML = `
-    <div class="whoami">${avatar(me.seat, "")} คุยในชื่อ <b>${esc(me.name)}</b>${me.seat ? ` · โต๊ะ ${me.seat}` : ""} · <a id="changeMe">เปลี่ยน</a></div>
+    <div class="whoami">${avatar(mySeat, "")} คุยในชื่อ <b>${esc(me.name)}</b>${mySeat ? ` · โต๊ะ ${mySeat}` : dev ? ` · ${esc(dev.pc)}` : " · แขก"} · <a id="changeMe">เปลี่ยนชื่อ</a></div>
     <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"></textarea><button id="sendBtn">ส่ง</button></div>
     ${err ? `<div class="err">${esc(err)}</div>` : ""}`;
   box.querySelector(".whoami img, .whoami .ph")?.setAttribute("style", "width:22px;height:22px;image-rendering:pixelated");
@@ -663,7 +682,7 @@ async function sendMsg() {
   if (!text || !me) return;
   btn.disabled = true;
   try {
-    const r = await fetch("/api/chat", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name: me.name, seat: me.seat, text }) });
+    const r = await fetch("/api/chat", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name: me.name, text, ...devParams() }) });
     if (!r.ok) throw new Error();
     input.value = "";
     await pollChat();
@@ -703,8 +722,8 @@ function renderOnline(list) {
 
 async function pollChat() {
   try {
-    const q = new URLSearchParams({ since: lastId });
-    if (me) { q.set("name", me.name); q.set("seat", me.seat || ""); }
+    const q = new URLSearchParams({ since: lastId, ...devParams() });
+    if (me) q.set("name", me.name);
     const r = await fetch("/api/chat?" + q).then(r => { if (!r.ok) throw new Error(); return r.json(); });
     addMessages(r.messages);
     for (const m of r.messages) lastId = Math.max(lastId, m.id);
@@ -724,8 +743,7 @@ fit();
 window.addEventListener("resize", () => { fit(); render(); renderBubbles(); });
 render();
 refresh();
-renderCompose();
-pollChat();
+whoami().then(() => { renderCompose(); pollChat(); });
 setInterval(refresh, DEMO ? 2000 : 5000);
 setInterval(pollChat, 2000);
 setInterval(render, 150);

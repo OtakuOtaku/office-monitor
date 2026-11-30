@@ -9,6 +9,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const PORT = process.env.PORT || 3000;
 const AGENT_TOKEN = process.env.AGENT_TOKEN || "";
@@ -44,7 +45,31 @@ function saveChat() {
     fs.writeFile(CHAT_FILE, JSON.stringify(chat), () => {});
   }, 1000);
 }
-const seatParam = (v) => (/^[1-4]$/.test(String(v || "")) ? String(v) : "");
+
+// seat number -> HOSTNAME. SEAT_MAP="1=PC-NAME-A,2=PC-NAME-B,..." (env var overrides the default)
+function seatMap() {
+  const seats = {};
+  (process.env.SEAT_MAP || DEFAULT_SEAT_MAP).split(",").forEach((pair) => {
+    const [seat, host] = pair.split("=").map((s) => (s || "").trim());
+    if (seat && host) seats[seat] = host.toUpperCase();
+  });
+  return seats;
+}
+
+// Device links: the agent installer puts a desktop shortcut "?pc=HOST&k=KEY" on each PC.
+// KEY = HMAC-SHA256(AGENT_TOKEN, "chat:" + HOST) first 32 hex chars, so a link can't be forged
+// for another machine. Chatting from that link locks you to that machine's seat.
+function deviceKey(pc) {
+  return crypto.createHmac("sha256", AGENT_TOKEN).update("chat:" + pc).digest("hex").slice(0, 32);
+}
+function device(pc, k) {
+  pc = (str(pc, 64) || "").trim().toUpperCase();
+  k = String(k || "");
+  if (!AGENT_TOKEN || !pc || k.length !== 32) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(k), Buffer.from(deviceKey(pc)))) return null;
+  const seats = seatMap();
+  return { pc, seat: Object.keys(seats).find((s) => seats[s] === pc) || "" };
+}
 
 function readJson(req, limit, cb) {
   let body = "";
@@ -155,19 +180,21 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === "GET" && url.pathname === "/api/config") {
-    // SEAT_MAP="1=PC-NAME-A,2=PC-NAME-B,3=...,4=..." (env var overrides the default below)
-    const seats = {};
-    (process.env.SEAT_MAP || DEFAULT_SEAT_MAP).split(",").forEach((pair) => {
-      const [seat, host] = pair.split("=").map((s) => (s || "").trim());
-      if (seat && host) seats[seat] = host.toUpperCase();
-    });
-    return send(res, 200, { seats });
+    return send(res, 200, { seats: seatMap() });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/whoami") {
+    const dev = device(url.searchParams.get("pc"), url.searchParams.get("k"));
+    if (!dev) return send(res, 200, { ok: false });
+    const m = [...machines.values()].find((x) => x.hostname.toUpperCase() === dev.pc);
+    return send(res, 200, { ok: true, pc: dev.pc, seat: dev.seat, user: m ? m.user : null });
   }
 
   if (req.method === "GET" && url.pathname === "/api/chat") {
     const now = Date.now();
     const name = (str(url.searchParams.get("name"), 30) || "").trim();
-    if (name) viewers.set(name, { name, seat: seatParam(url.searchParams.get("seat")), lastSeen: now });
+    const dev = device(url.searchParams.get("pc"), url.searchParams.get("k"));
+    if (name) viewers.set(name, { name, seat: dev ? dev.seat : "", lastSeen: now });
     for (const [k, v] of viewers) if (now - v.lastSeen > 15000) viewers.delete(k);
     const since = Number(url.searchParams.get("since")) || 0;
     const messages = since ? chat.filter((m) => m.id > since) : chat.slice(-100);
@@ -181,7 +208,8 @@ const server = http.createServer((req, res) => {
       const name = (str(b.name, 30) || "").trim();
       const text = (str(b.text, 500) || "").trim();
       if (!name || !text) return send(res, 400, { error: "name and text required" });
-      const msg = { id: ++chatSeq, t: Date.now(), name, seat: seatParam(b.seat), text };
+      const dev = device(b.pc, b.k);   // seat comes only from a verified device link
+      const msg = { id: ++chatSeq, t: Date.now(), name, seat: dev ? dev.seat : "", pc: dev ? dev.pc : "", text };
       chat.push(msg);
       if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
       saveChat();

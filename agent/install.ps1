@@ -39,3 +39,6 @@ Register-ScheduledTask -TaskName "OfficeMonitorAgent" -Action $action -Trigger $
 Start-ScheduledTask -TaskName "OfficeMonitorAgent"
 
 Write-Host "Installed. This PC ($env:COMPUTERNAME) should appear on the dashboard within ~10 seconds."
+
+# desktop shortcut that opens the dashboard as this PC (locks the chat to this PC's desk)
+& (Join-Path $PSScriptRoot "shortcut.ps1") -ServerUrl $ServerUrl -Token $Token
