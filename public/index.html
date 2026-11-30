@@ -167,17 +167,15 @@ const GUEST_LOOKS = [
 ];
 const nameHash = s => [...String(s)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7);
 const lookFor = (seat, name) => CATS[seat] || GUEST_LOOKS[nameHash(name) % GUEST_LOOKS.length];
-let GUESTS = [];          // names of online guests (from chat presence)
+let ONLINE = [];          // people with the page open (from chat presence): [{ name, seat }]
 let GUEST_HEADS = [];     // meeting room cats: [{ key, name, hx, hy }]
-const TALK_MS = 2 * 60 * 1000;   // after typing, you also sit in the meeting room this long
-const lastTalk = {};             // key (seat or "g:name") -> { name, seat, at }
-// who sits in the meeting room: online guests, then anyone who chatted recently (max 6 chairs)
+// everyone online sits in the meeting room (desk cats stay at their desks too); 6 chairs
 function meetList() {
-  const now = Date.now(), out = [], seen = new Set();
-  for (const name of GUESTS) { const key = "g:" + name; if (!seen.has(key)) { seen.add(key); out.push({ key, name, seat: "" }); } }
-  for (const [key, v] of Object.entries(lastTalk).sort((a, b) => b[1].at - a[1].at)) {
-    if (now - v.at > TALK_MS || seen.has(key)) continue;
-    seen.add(key); out.push({ key, name: v.name, seat: v.seat });
+  const out = [], seen = new Set();
+  for (const v of [...ONLINE].sort((a, b) => a.name.localeCompare(b.name))) {
+    const key = v.seat || "g:" + v.name;
+    if (seen.has(key)) continue;
+    seen.add(key); out.push({ key, name: v.name, seat: v.seat || "" });
   }
   return out.slice(0, 6);
 }
@@ -771,11 +769,7 @@ function addMessages(list) {
           <div class="text">${esc(m.text)}</div>
         </div>
       </div>`);
-    if (!firstLoad) {
-      const key = m.seat || "g:" + m.name;
-      said[key] = { text: m.text, name: m.name, at: Date.now() };
-      lastTalk[key] = { name: m.name, seat: m.seat || "", at: Date.now() };
-    }
+    if (!firstLoad) said[m.seat || "g:" + m.name] = { text: m.text, name: m.name, at: Date.now() };
   }
   if (nearBottom || firstLoad) msgsEl.scrollTop = msgsEl.scrollHeight;
 }
@@ -802,7 +796,7 @@ async function pollOnce() {
     addMessages(r.messages);
     for (const m of r.messages) lastId = Math.max(lastId, m.id);
     renderOnline(r.online);
-    GUESTS = r.online.filter(v => !v.seat).map(v => v.name).sort().slice(0, 6);
+    ONLINE = r.online;
     render();
     firstLoad = false;
     if (!chatOk) { chatOk = true; document.getElementById("chatState").textContent = ""; }
