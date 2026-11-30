@@ -28,23 +28,27 @@
   .account button.pts { color:#ffd36b; border-color:#ffd36b66; }
 
   /* dressing room / reward shop */
-  dialog.shop { width:min(620px, 96vw); padding:0; max-height:94vh; display:none; flex-direction:column; overflow:hidden; }
+  dialog.shop { width:min(680px, 96vw); padding:0; max-height:94vh; display:none; flex-direction:column; overflow:hidden; }
   dialog.shop[open] { display:flex; }
   .shop .shead { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); }
   .shop .shead b { font-size:16px; } .shop .bal { margin-left:auto; color:#ffd36b; font-weight:700; }
   .shop .shead button { background:none; border:0; color:var(--dim); font-size:18px; padding:2px 6px; }
   .shop .stage { display:flex; align-items:center; gap:14px; padding:10px 14px; background:radial-gradient(ellipse at 30% 60%, #4a3045, #271d2b 70%); }
-  .shop .stage canvas { width:150px; height:150px; image-rendering:pixelated; flex:none; }
+  .shop .stage canvas { width:180px; height:190px; image-rendering:pixelated; flex:none; }
   .shop .wearing { font-size:13px; color:var(--dim); display:flex; flex-direction:column; gap:6px; }
   .shop .wearing b { color:var(--txt); }
   .shop .stabs { display:flex; gap:6px; padding:10px 14px 0; }
   .shop .stabs button, .shop .scats button { background:var(--card2); border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:4px 12px; font-weight:600; }
   .shop .stabs button.on, .shop .scats button.on { color:var(--txt); border-color:var(--pink); background:#3b2a45; }
   .shop .scats { display:flex; gap:6px; padding:8px 14px; overflow-x:auto; }
-  .shop .sgrid { flex:1; min-height:140px; overflow-y:auto; padding:4px 14px 12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:10px; align-content:start; }
+  .shop .sgrid { flex:1; min-height:140px; overflow-y:auto; padding:4px 14px 12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(136px, 1fr)); gap:10px; align-content:start; }
   .shop .card { background:var(--card2); border:2px solid transparent; border-radius:12px; padding:6px; cursor:pointer; display:flex; flex-direction:column; gap:2px; text-align:left; color:var(--txt); font:inherit; }
   .shop .card.sel { border-color:var(--pink); }
-  .shop .card img { width:100%; aspect-ratio:1; image-rendering:pixelated; background:#1d1521; border-radius:8px; }
+  .shop .card .pic { width:100%; aspect-ratio:1; border-radius:10px; display:grid; place-items:center; overflow:hidden;
+                     background:radial-gradient(circle at 50% 42%, #fff7fb 0%, #f6dbe7 45%, #d9b6cb 100%); }
+  .shop .card .pic.desk { background:radial-gradient(circle at 50% 45%, #4a3550, #2a1f2e 75%); }
+  .shop .card .pic img { width:128px; height:128px; image-rendering:pixelated; filter:drop-shadow(0 3px 0 rgba(60,20,40,.28)); }
+  .shop .card .pic.desk img { image-rendering:auto; filter:none; }
   .shop .card .nm { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .shop .card .pr { font-size:12px; color:#ffd36b; font-weight:700; }
   .shop .card .pr.own { color:#8fe3b6; }
@@ -305,7 +309,7 @@
 
 <dialog id="shopDlg" class="shop">
   <div class="shead"><b>🎀 ห้องแต่งตัว</b><span class="bal">⭐ <span id="shopBal">0</span></span><button type="button" id="shopClose" title="ปิด">✕</button></div>
-  <div class="stage"><canvas id="shopCat" width="300" height="300"></canvas><div class="wearing" id="shopWearing"></div></div>
+  <div class="stage"><canvas id="shopCat" width="180" height="190"></canvas><div class="wearing" id="shopWearing"></div></div>
   <div class="stabs"><button type="button" data-v="shop" class="on">🛍️ ร้านค้า</button><button type="button" data-v="mine">👜 ของของฉัน</button></div>
   <div class="scats" id="shopCats"></div>
   <div class="sgrid" id="shopGrid"></div>
@@ -1349,7 +1353,7 @@ const DESK_SLOTS = ["pc", "deco"];
 const DESK_ICONS = {};
 function deskIcon(key, slot) {                       // shop card picture of my desk with this item (cached)
   const wear = { ...(ME.wear || {}), [slot]: key }, id = lookKeyOf(ME) + JSON.stringify(wear);
-  if (!DESK_ICONS[id]) { const c = document.createElement("canvas"); c.width = c.height = 200; deskScene(c, lookOf(ME), wear); DESK_ICONS[id] = c.toDataURL(); }
+  if (!DESK_ICONS[id]) { const c = document.createElement("canvas"); c.width = c.height = 128 * screenScale(); deskScene(c, lookOf(ME), wear); DESK_ICONS[id] = c.toDataURL(); }
   return DESK_ICONS[id];
 }
 const HAT_TOP = { bunny_ears:34, party_hat:33, witch_hat:38, crown:20, fedora:21, beret:17, headphones:18, beanie:16, cap:16 };   // how far each hat reaches above the head (cat pixels)
@@ -1371,7 +1375,7 @@ function renderShop() {
   grid.innerHTML = list.length ? list.map(i => {
     const has = owned.includes(i.key), on = wear[i.slot] === i.key;
     return `<button type="button" class="card ${shopSel === i.key ? "sel" : ""}" data-k="${i.key}">
-      <img src="${DESK_SLOTS.includes(i.slot) ? deskIcon(i.key, i.slot) : itemIcon(lookKeyOf(ME), i.key)}" alt="">
+      <span class="pic ${DESK_SLOTS.includes(i.slot) ? "desk" : ""}"><img src="${DESK_SLOTS.includes(i.slot) ? deskIcon(i.key, i.slot) : itemArtIcon(i.key)}" alt=""></span>
       <span class="nm">${esc(i.name)}</span>
       <span class="pr ${has ? "own" : ""}">${on ? "✅ ใส่อยู่" : has ? "✔ มีแล้ว" : "⭐ " + i.price}</span></button>`;
   }).join("") : `<div class="none">${shopView === "mine" ? "ยังไม่มีของ ไปเลือกที่ร้านค้าได้เลย" : "ยังไม่มีของในหมวดนี้"}</div>`;
@@ -1379,9 +1383,10 @@ function renderShop() {
   // preview: what I wear, with the selected item tried on
   const sel = SHOP.find(i => i.key === shopSel);
   const tryOn = { ...wear, ...(sel ? { [sel.slot]: sel.key } : {}) };
-  const cv2 = document.getElementById("shopCat"), c2 = cv2.getContext("2d");
+  const cv2 = document.getElementById("shopCat"), c2 = cv2.getContext("2d"), dpr = screenScale();
+  if (cv2.width !== 180 * dpr) { cv2.width = 180 * dpr; cv2.height = 190 * dpr; }                    // sharp on any screen
   if (DESK_SLOTS.includes(sel ? sel.slot : shopSlot)) deskScene(cv2, lookOf(ME), tryOn);   // desk items: show my desk
-  else { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, 300, 300); withPen(c2, 150, 188, 5.2, () => drawCat(lookOf(ME), 0, 0, "work", tryOn)); }
+  else { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, cv2.width, cv2.height); withPen(c2, 90 * dpr, 124 * dpr, 3 * dpr, () => drawCat(lookOf(ME), 0, 0, "work", tryOn)); }
   document.getElementById("shopWearing").innerHTML = Object.entries(SLOT_NAMES).map(([slot, nm]) => {
     const it = SHOP.find(i => i.key === tryOn[slot]);
     return `<div>${nm}: <b>${it ? esc(it.name) : "—"}</b>${it && sel && sel.slot === slot && wear[slot] !== sel.key ? " (ลองใส่)" : ""}</div>`;

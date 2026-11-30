@@ -37,7 +37,7 @@
   .desk.free { opacity:.5; }
   .items { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; }
   .item { display:grid; grid-template-columns:52px 1fr 72px; grid-template-rows:auto auto; gap:4px 8px; align-items:center; background:var(--card2); border-radius:10px; padding:6px 8px; }
-  .item img { grid-row:1 / 3; width:52px; height:52px; image-rendering:pixelated; background:#1d1521; border-radius:8px; }
+  .item img { grid-row:1 / 3; width:52px; height:52px; image-rendering:pixelated; background:radial-gradient(circle, #fff7fb, #e9c9d8); border-radius:8px; }
   .item.off { opacity:.55; }
   .item .emo { grid-row:1 / 3; width:52px; height:52px; display:grid; place-items:center; font-size:30px; background:#1d1521; border-radius:8px; }
   .item label { font-size:12px; color:var(--dim); display:flex; gap:4px; align-items:center; grid-column:2 / 4; }
@@ -100,7 +100,7 @@
     <h2>ทุกคนในทีม</h2>
     <p class="hint">แก้แล้วกด "บันทึก" ในแถวนั้น · ช่องรหัสผ่านใส่เฉพาะตอนจะตั้งรหัสใหม่ให้</p>
     <table>
-      <thead><tr><th></th><th>ผู้ใช้</th><th>ชื่อที่แสดง</th><th>สิทธิ์</th><th>โต๊ะ</th><th>แมว</th><th>คะแนน</th><th>รหัสใหม่</th><th></th></tr></thead>
+      <thead><tr><th></th><th>ผู้ใช้</th><th>ชื่อที่แสดง</th><th>สิทธิ์</th><th>โต๊ะ</th><th>แมว</th><th>ดาว ⭐</th><th>เพิ่มดาว</th><th>รหัสใหม่</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <div class="msg" id="rowMsg"></div>
@@ -128,7 +128,7 @@ async function load() { D = await api("/api/admin/users"); render(); if (!DL) { 
 let shopShown = false;
 const SLOT_NAMES = { head:"ศีรษะ", face:"ใบหน้า", neck:"คอ", pc:"คอมพิวเตอร์", deco:"ของบนโต๊ะ" };
 const DESK_EMOJI = { notebook:"💻", dual_monitor:"🖥️", gaming_pc:"🎮", pink_monitor:"🩷", cactus:"🌵", coffee:"☕", desk_lamp:"💡", lucky_cat:"🐱", duck:"🦆" };
-const itemPic = (i) => DESK_EMOJI[i.key] ? `<span class="emo" title="${SLOT_NAMES[i.slot]}">${DESK_EMOJI[i.key]}</span>` : `<img src="${itemIcon("cream", i.key)}" alt="" title="${SLOT_NAMES[i.slot]}">`;
+const itemPic = (i) => DESK_EMOJI[i.key] ? `<span class="emo" title="${SLOT_NAMES[i.slot]}">${DESK_EMOJI[i.key]}</span>` : `<img src="${itemArtIcon(i.key, 52)}" alt="" title="${SLOT_NAMES[i.slot]}">`;
 function renderShopItems(list) {
   const el = document.getElementById("shopItems");
   el.innerHTML = list.map(i => `<div class="item ${i.on ? "" : "off"}" data-k="${i.key}">
@@ -202,7 +202,8 @@ function render() {
       <td><select name="role"><option value="member" ${u.role === "member" ? "selected" : ""}>สมาชิก</option><option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option></select></td>
       <td><select name="seat">${seatOpts(u.seat)}</select></td>
       <td><select name="cat">${catOpts(u.cat)}</select></td>
-      <td><input name="points" type="number" min="0" value="${u.points || 0}" style="width:70px"></td>
+      <td><input name="points" type="number" min="0" value="${u.points || 0}" style="width:78px" title="ดาวทั้งหมด (พิมพ์ตัวเลขใหม่แล้วกดบันทึก)"></td>
+      <td><div class="acts"><input name="add" type="number" placeholder="+50" style="width:70px" title="จำนวนดาวที่จะเพิ่ม (ใส่ลบเพื่อหัก)"><button data-a="add">+ ให้ดาว</button></div></td>
       <td><input name="password" placeholder="ไม่เปลี่ยน" autocomplete="new-password"></td>
       <td class="c-acts"><div class="acts"><button class="main" data-a="save">บันทึก</button>${u.username === D.me ? "" : `<button class="danger" data-a="del">ลบ</button>`}</div></td>
     </tr>`).join("");
@@ -213,7 +214,12 @@ function render() {
 async function rowAction(tr, a) {
   const u = tr.dataset.u;
   try {
-    if (a === "del") {
+    if (a === "add") {
+      const n = Math.round(Number(tr.querySelector("[name=add]").value));
+      if (!n) { msg("rowMsg", "ใส่จำนวนดาวที่จะเพิ่มก่อน", false); return; }
+      const r = await api(`/api/admin/users/${encodeURIComponent(u)}`, { addPoints: n });
+      msg("rowMsg", `${n > 0 ? "ให้" : "หัก"}ดาว ${u} ${Math.abs(n)} ดวง · ตอนนี้มี ⭐ ${r.points}`, true);
+    } else if (a === "del") {
       if (!confirm(`ลบ ${u} ออกจากทีม? (งานเก่าของเขายังอยู่)`)) return;
       await api(`/api/admin/users/${encodeURIComponent(u)}/delete`, {});
       msg("rowMsg", `ลบ ${u} แล้ว`, true);

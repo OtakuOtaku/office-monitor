@@ -260,7 +260,28 @@ const ITEM_ART = {
   } },
 };
 
-// a close-up of one item on the cat (shop cards, admin): zoomed on the head, the face or the neck
+// the item on its own, as big as fits a css x css box, drawn for this screen's pixel density with whole-pixel steps
+// so the pixel art stays sharp (shop cards, admin page)
+const screenScale = () => Math.max(1, Math.round(window.devicePixelRatio || 1));
+function itemArtIcon(key, css = 128) {
+  const art = ITEM_ART[key];
+  if (!art) return "";
+  const dpr = screenScale(), id = "only:" + key + ":" + css + ":" + dpr;
+  if (CAT_ICONS[id]) return CAT_ICONS[id];
+  const m = document.createElement("canvas"); m.width = m.height = 200;          // measure: 1 px per half cat pixel
+  const mc = m.getContext("2d", { willReadFrequently: true });
+  withPen(mc, 100, 100, 2, () => drawItem(art, 0, 0));
+  const d = mc.getImageData(0, 0, 200, 200).data;
+  let x0 = 200, y0 = 200, x1 = 0, y1 = 0;
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 200; x++) if (d[(y * 200 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, sp = Math.max(1, Math.floor((css - 4) * dpr / Math.max(w, h)));   // whole device pixels per half cat pixel
+  const c = document.createElement("canvas"); c.width = c.height = css * dpr;
+  const ox = Math.round(c.width / 2 - (x0 + w / 2 - 100) * sp), oy = Math.round(c.height / 2 - (y0 + h / 2 - 100) * sp);
+  withPen(c.getContext("2d"), ox, oy, 2 * sp, () => drawItem(art, 0, 0));
+  return CAT_ICONS[id] = c.toDataURL();
+}
+
+// a close-up of one item on the cat: zoomed on the head, the face or the neck
 const ITEM_VIEW = { head: { s: 2.3, cy: 82 }, face: { s: 3.3, cy: 46 }, neck: { s: 3.0, cy: 18 } };
 function itemIcon(lookKey, key) {
   const art = ITEM_ART[key], v = ITEM_VIEW[art ? art.slot : "head"];

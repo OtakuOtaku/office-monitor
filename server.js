@@ -669,6 +669,11 @@ const server = http.createServer((req, res) => {
         }
         if (b.cat !== undefined && CAT_LOOKS.includes(b.cat)) u.cat = b.cat;
         if (b.points !== undefined && Number.isFinite(Number(b.points))) u.points = Math.max(0, Math.round(Number(b.points)));
+        if (b.addPoints !== undefined && Number.isFinite(Number(b.addPoints))) {          // "+ ให้ดาว" box
+          const n = Math.round(Number(b.addPoints));
+          u.points = Math.max(0, (u.points || 0) + n);
+          if (n > 0) addChat({ user: me.username, sys: true, to: [u.username, me.username], text: `🎁 ให้ดาว ${nameOf(u.username)} +${n} ⭐` });
+        }
         if (b.password) {
           if (String(b.password).length < 6) return send(res, 400, { error: "รหัสผ่านอย่างน้อย 6 ตัว" });
           setPassword(u, b.password); if (u !== me) dropSessionsOf(u.username);
