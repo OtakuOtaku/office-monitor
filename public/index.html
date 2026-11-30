@@ -132,11 +132,9 @@ function seatAssignments() {
     const h = seatMap[s];
     if (h) { bySeat[s] = byHost[h] || { hostname:h, online:false, missing:true }; used.add(h); }
   }
-  // no SEAT_MAP yet: fill empty seats with unassigned machines in name order
-  if (!Object.keys(seatMap).length) {
-    const free = machines.filter(m => !used.has(m.hostname.toUpperCase()));
-    for (const s of ["1","2","3","4"]) if (!bySeat[s] && free.length) bySeat[s] = free.shift();
-  }
+  // seats with no fixed machine get the remaining machines in name order
+  const free = machines.filter(m => !used.has(m.hostname.toUpperCase()));
+  for (const s of ["1","2","3","4"]) if (!seatMap[s] && free.length) bySeat[s] = free.shift();
   return bySeat;
 }
 

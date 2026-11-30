@@ -14,6 +14,8 @@ const AGENT_TOKEN = process.env.AGENT_TOKEN || "";
 const DASH_USER = process.env.DASH_USER || "";
 const DASH_PASS = process.env.DASH_PASS || "";
 const OFFLINE_SEC = Number(process.env.OFFLINE_SEC || 30);
+// fixed seats; seats not listed here are filled with any other machine
+const DEFAULT_SEAT_MAP = "2=NB0023,3=NB0052,4=NB0040";
 
 if (!AGENT_TOKEN) console.warn("WARNING: AGENT_TOKEN not set - agent reports will be rejected");
 
@@ -101,9 +103,9 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === "GET" && url.pathname === "/api/config") {
-    // SEAT_MAP="1=PC-NAME-A,2=PC-NAME-B,3=...,4=..."
+    // SEAT_MAP="1=PC-NAME-A,2=PC-NAME-B,3=...,4=..." (env var overrides the default below)
     const seats = {};
-    (process.env.SEAT_MAP || "").split(",").forEach((pair) => {
+    (process.env.SEAT_MAP || DEFAULT_SEAT_MAP).split(",").forEach((pair) => {
       const [seat, host] = pair.split("=").map((s) => (s || "").trim());
       if (seat && host) seats[seat] = host.toUpperCase();
     });
