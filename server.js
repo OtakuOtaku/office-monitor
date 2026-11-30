@@ -160,7 +160,28 @@ function addChat(msg) {
 }
 
 const STATUS_LABELS = { lunch: "🍚 ไปทานข้าว", toilet: "🚻 เข้าห้องน้ำ", meeting: "📞 ประชุม", out: "🚗 ออกไปข้างนอก", wfh: "🏠 WFH",
-                        vacation: "🏖️ ลาพักร้อน", sick: "🏥 ลาป่วย" };
+                        vacation: "🏖️ ลาพักร้อน", sick: "🏥 ลาป่วย", dept: "🏢 ไปแผนก" };
+// rooms in the department building (status "dept" + place). Admins edit the list in หลังบ้าน; saved in depts.json.
+// prop = what is drawn in the room (index.html deptProp)
+const DEPT_PROPS = ["desk", "calc", "sofa", "printer", "phone", "boxes", "safe", "cabinet", "board", "plant"];
+const DEPT_MAX = 12;
+const DEFAULT_DEPTS = [
+  { key: "acc", name: "บัญชี", icon: "📒", color: "#fde2c8", prop: "calc" },
+  { key: "hr", name: "HR", icon: "👥", color: "#e3f2d3", prop: "sofa" },
+  { key: "salesadmin", name: "ธุรการขาย", icon: "🧾", color: "#dfe9fb", prop: "printer" },
+  { key: "ar", name: "ลูกหนี้", icon: "💳", color: "#f6dcef", prop: "phone" },
+  { key: "wh", name: "คลังสินค้า", icon: "📦", color: "#ece3d2", prop: "boxes" },
+  { key: "fin", name: "การเงิน", icon: "💰", color: "#fff0c2", prop: "safe" },
+  { key: "dcc", name: "DCC", icon: "🗂️", color: "#d9efee", prop: "cabinet" },
+  { key: "mkt", name: "การตลาด", icon: "📣", color: "#fadada", prop: "board" },
+];
+const savedDepts = loadData("depts.json", null);
+let depts = Array.isArray(savedDepts) ? savedDepts : DEFAULT_DEPTS.map((d) => ({ ...d }));
+const deptOf = (key) => depts.find((d) => d.key === key);
+const statusText = (s) => {
+  const d = s.status === "dept" && deptOf(s.place);
+  return d ? `${d.icon} ไปห้อง${/^[A-Za-z0-9]/.test(d.name) ? " " : ""}${d.name}` : STATUS_LABELS[s.status];
+};
 const STATUS_TTL = 12 * 3600 * 1000;           // forgotten statuses clear themselves
 const LEAVE_TTL = 14 * 24 * 3600 * 1000;       // leave lasts days: kept up to 2 weeks
 const ttlOf = (s) => (s.status === "vacation" || s.status === "sick" ? LEAVE_TTL : STATUS_TTL);
@@ -347,6 +368,7 @@ const server = http.createServer((req, res) => {
       messages: (since ? chat.filter((m) => m.id > since) : chat.slice(-100)).filter((m) => !m.to || m.to.includes(me.username)),
       statuses: [...statuses.values()],
       tasks: tasks.filter((t) => t.assignee === me.username || canManage(t, me)),
+      depts,
       now,
       today: thaiToday(),
     });
@@ -368,13 +390,15 @@ const server = http.createServer((req, res) => {
 
   if (POST && p === "/api/status") {
     return readJson(req, 1024, (err, b) => {
-      const status = String(b.status || "");
+      const status = String(b.status || ""), place = status === "dept" ? String(b.place || "") : "";
       if (status && !STATUS_LABELS[status]) return send(res, 400, { error: "bad status" });
+      if (status === "dept" && !deptOf(place)) return send(res, 400, { error: "เลือกแผนกก่อน" });
       const prev = statuses.get(me.username);
-      if (status) statuses.set(me.username, { user: me.username, status, since: prev && prev.status === status ? prev.since : Date.now() });
-      else statuses.delete(me.username);
+      const same = prev && prev.status === status && (prev.place || "") === place;
+      const next = status ? { user: me.username, status, since: same ? prev.since : Date.now(), ...(place ? { place } : {}) } : null;
+      if (next) statuses.set(me.username, next); else statuses.delete(me.username);
       saveStatuses();
-      if ((prev ? prev.status : "") !== status) addChat({ user: me.username, sys: true, text: status ? STATUS_LABELS[status] : "✅ กลับมาที่โต๊ะแล้ว" });
+      if (!same && (prev || next)) addChat({ user: me.username, sys: true, text: next ? statusText(next) : "✅ กลับมาที่โต๊ะแล้ว" });
       send(res, 200, { ok: true });
     });
   }
@@ -494,7 +518,31 @@ const server = http.createServer((req, res) => {
   // ---- admin: people and permissions ----
   if (p.startsWith("/api/admin/")) {
     if (!admin) return send(res, 403, { error: "เฉพาะ admin" });
-    if (req.method === "GET" && p === "/api/admin/users") return send(res, 200, { users: users.map(publicUser), seats: SEAT_COUNT, looks: CAT_LOOKS, me: me.username });
+    if (req.method === "GET" && p === "/api/admin/users") return send(res, 200, { users: users.map(publicUser), seats: SEAT_COUNT, looks: CAT_LOOKS, me: me.username, depts, deptProps: DEPT_PROPS, deptMax: DEPT_MAX });
+
+    // department rooms: the page sends the whole list (in room order)
+    if (POST && p === "/api/admin/depts") {
+      return readJson(req, 16384, (err, b) => {
+        if (!Array.isArray(b.depts)) return send(res, 400, { error: "bad list" });
+        if (b.depts.length > DEPT_MAX) return send(res, 400, { error: `ได้สูงสุด ${DEPT_MAX} แผนก` });
+        const out = [], used = new Set();
+        for (const d of b.depts) {
+          const name = str(d && d.name, 30);
+          if (!name) return send(res, 400, { error: "ใส่ชื่อแผนกให้ครบทุกแถว" });
+          let key = /^[a-zA-Z0-9_-]{1,20}$/.test(String(d.key || "")) && !used.has(d.key) ? d.key : "";
+          while (!key || used.has(key)) key = "d" + crypto.randomBytes(3).toString("hex");
+          used.add(key);
+          out.push({ key, name, icon: str(d.icon, 8) || "🏢", color: /^#[0-9a-fA-F]{6}$/.test(String(d.color)) ? d.color : "#efe7f1",
+                     prop: DEPT_PROPS.includes(d.prop) ? d.prop : "desk" });
+        }
+        depts = out;
+        saveData("depts.json", () => depts);
+        let moved = false;                       // people in a room that was removed go back to their desk
+        for (const [k, s] of statuses) if (s.status === "dept" && !deptOf(s.place)) { statuses.delete(k); moved = true; }
+        if (moved) saveStatuses();
+        send(res, 200, { depts });
+      });
+    }
 
     const seatTaken = (seat, except) => seat && users.find((x) => x.seat === seat && x.username !== except);
     if (POST && p === "/api/admin/users") {

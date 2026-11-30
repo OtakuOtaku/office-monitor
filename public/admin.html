@@ -35,12 +35,19 @@
   .desk { background:var(--card2); border-radius:10px; padding:8px; text-align:center; font-size:12px; }
   .desk b { display:block; font-size:13px; } .desk img { width:40px; height:40px; image-rendering:pixelated; }
   .desk.free { opacity:.5; }
+  .drow { display:grid; grid-template-columns:28px 64px minmax(120px,1fr) 52px minmax(130px,180px) auto; gap:6px; align-items:center; padding:5px 0; border-bottom:1px solid #ffffff0a; }
+  .drow .n { color:var(--dim); font-size:12px; text-align:right; }
+  .drow input[name=icon] { text-align:center; font-size:16px; }
+  .drow input[type=color] { padding:2px; height:32px; width:52px; }
+  .drow .acts button { padding:5px 9px; }
   @media (max-width:760px) {
     thead { display:none; }
     tr { display:grid; grid-template-columns:40px 1fr 1fr; gap:4px; padding:8px 0; border-bottom:1px solid var(--line); }
     td { border:0; padding:2px; }
     td.c-user { grid-column:2 / 4; } td.c-acts { grid-column:1 / 4; }
     .desks { grid-template-columns:repeat(3, 1fr); }
+    .drow { grid-template-columns:24px 56px 1fr 48px; }
+    .drow select, .drow .acts { grid-column:2 / 5; }
   }
 </style>
 </head>
@@ -59,6 +66,14 @@
       <button class="main">+ เพิ่ม</button>
     </form>
     <div class="msg" id="addMsg"></div>
+  </section>
+
+  <section>
+    <h2>🏢 แผนกในอาคารแผนก</h2>
+    <p class="hint">แต่ละแผนกคือห้องเล็กในอาคารแผนก กด "🏢 ไปแผนก" ใต้แชทแล้วแมวจะไปอยู่ห้องนั้น · ห้องเรียงตามลำดับในรายการ แถวละ 4 ห้อง · แก้เสร็จกด "บันทึกแผนก"</p>
+    <div id="depts"></div>
+    <div class="acts" style="margin-top:10px"><button type="button" id="addDept">+ เพิ่มแผนก</button><button type="button" class="main" id="saveDepts">บันทึกแผนก</button></div>
+    <div class="msg" id="deptMsg"></div>
   </section>
 
   <section>
@@ -93,7 +108,46 @@ async function api(path, body) {
   if (!r.ok) throw new Error(j.error || "ไม่สำเร็จ");
   return j;
 }
-async function load() { D = await api("/api/admin/users"); render(); }
+async function load() { D = await api("/api/admin/users"); render(); if (!DL) { DL = D.depts.map(d => ({ ...d })); renderDepts(); } }
+
+// ---- department rooms (edited here, saved all at once)
+let DL = null;
+const PROP_NAMES = { desk:"โต๊ะ + คอม", calc:"โต๊ะ + เครื่องคิดเลข", sofa:"โซฟา + ต้นไม้", printer:"โต๊ะ + เครื่องปริ้นท์", phone:"โต๊ะ + โทรศัพท์",
+                     boxes:"กล่องสินค้า", safe:"ตู้เซฟ + เงิน", cabinet:"ตู้เอกสาร", board:"บอร์ดกราฟ", plant:"ต้นไม้" };
+function readDepts() {
+  document.querySelectorAll("#depts .drow").forEach((r, i) => {
+    const v = n => r.querySelector(`[name=${n}]`).value;
+    Object.assign(DL[i], { icon: v("icon"), name: v("name"), color: v("color"), prop: v("prop") });
+  });
+}
+function renderDepts() {
+  const el = document.getElementById("depts");
+  el.innerHTML = DL.length ? DL.map((d, i) => `<div class="drow">
+      <span class="n">${i + 1}</span>
+      <input name="icon" value="${esc(d.icon)}" maxlength="8" title="ไอคอน (อีโมจิ)">
+      <input name="name" value="${esc(d.name)}" maxlength="30" placeholder="ชื่อแผนก เช่น จัดซื้อ">
+      <input name="color" type="color" value="${esc(d.color)}" title="สีพื้นห้อง">
+      <select name="prop" title="ของในห้อง">${(D.deptProps || []).map(p => `<option value="${p}" ${d.prop === p ? "selected" : ""}>${PROP_NAMES[p] || p}</option>`).join("")}</select>
+      <div class="acts"><button type="button" data-m="-1" title="เลื่อนขึ้น" ${i ? "" : "disabled"}>↑</button><button type="button" data-m="1" title="เลื่อนลง" ${i < DL.length - 1 ? "" : "disabled"}>↓</button><button type="button" class="danger" data-del title="ลบ">ลบ</button></div>
+    </div>`).join("") : `<p class="hint">ยังไม่มีแผนก กด "+ เพิ่มแผนก"</p>`;
+  el.querySelectorAll(".drow").forEach((r, i) => {
+    r.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { readDepts(); const j = i + Number(b.dataset.m); [DL[i], DL[j]] = [DL[j], DL[i]]; renderDepts(); });
+    r.querySelector("[data-del]").onclick = () => { readDepts(); DL.splice(i, 1); renderDepts(); };
+  });
+  document.getElementById("addDept").disabled = DL.length >= (D.deptMax || 12);
+}
+document.getElementById("addDept").onclick = () => {
+  readDepts();
+  const colors = ["#fde2c8", "#e3f2d3", "#dfe9fb", "#f6dcef", "#ece3d2", "#fff0c2", "#d9efee", "#fadada"];
+  DL.push({ key: "", name: "", icon: "🏢", color: colors[DL.length % colors.length], prop: "desk" });
+  renderDepts();
+  document.querySelector("#depts .drow:last-child input[name=name]").focus();
+};
+document.getElementById("saveDepts").onclick = async () => {
+  readDepts();
+  try { DL = (await api("/api/admin/depts", { depts: DL })).depts.map(d => ({ ...d })); renderDepts(); msg("deptMsg", "บันทึกแผนกแล้ว ทุกคนจะเห็นห้องใหม่ภายในไม่กี่วินาที", true); }
+  catch (e) { msg("deptMsg", e.message, false); }
+};
 
 function render() {
   document.querySelectorAll("#addForm .seatSel").forEach(s => s.innerHTML = seatOpts(""));

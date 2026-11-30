@@ -96,6 +96,9 @@
   .stbar button { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:99px; padding:3px 10px; font:inherit; font-size:12px; cursor:pointer; }
   .stbar button:hover { border-color:#e8879f88; }
   .stbar button.on { background:#4a3420; border-color:#e0a84a; color:#ffe2b0; }
+  .deptmenu { background:#ffffff08; border:1px dashed var(--line); border-radius:10px; padding:6px; }
+  .dsign { position:absolute; transform:translate(-50%,-50%); background:#fff; color:#4a2a3a; border:1.5px solid #c2416b; border-radius:6px; white-space:nowrap;
+           font:700 max(7px, calc(9.5px * var(--k)))/1.2 system-ui, sans-serif; padding:calc(1px * var(--k)) calc(5px * var(--k)); }
   .err { color:#ff9a9a; font-size:12px; }
 
   /* task board */
@@ -227,6 +230,7 @@
         <div class="compose">
           <div class="mpop" id="mpop" hidden></div>
           <div class="stbar" id="stbar"></div>
+          <div class="stbar deptmenu" id="deptMenu" hidden></div>
           <div class="r"><textarea id="msgIn" rows="2" maxlength="500" placeholder="พิมพ์ข้อความ… พิมพ์ @ เพื่อเรียกชื่อคน"></textarea><button class="send" id="sendBtn">ส่ง</button></div>
         </div>
       </div>
@@ -290,7 +294,12 @@
 let ME = null, USERS = [], BYNAME = {}, SEATUSER = {}, STATUSES = {}, TASKS = [], TODAY = "";
 let clockSkew = 0, lastId = 0, firstLoad = true, tick = 0;
 const STATUS_LABELS = { lunch:"🍚 ไปทานข้าว", toilet:"🚻 เข้าห้องน้ำ", meeting:"📞 ประชุม", out:"🚗 ออกไปข้างนอก", wfh:"🏠 WFH", vacation:"🏖️ ลาพักร้อน", sick:"🏥 ลาป่วย" };
-const STATUS_ICON = { lunch:"🍚", toilet:"🚻", meeting:"📞", out:"🚗", wfh:"🏠", vacation:"🏖️", sick:"🏥" };
+const STATUS_ICON = { lunch:"🍚", toilet:"🚻", meeting:"📞", out:"🚗", wfh:"🏠", vacation:"🏖️", sick:"🏥", dept:"🏢" };
+// department building rooms: [{ key, name, icon, color, prop }] from the server (admins edit them in หลังบ้าน); 4 rooms per row
+let DEPT_LIST = [], DEPTS = {}, deptSig = "";
+const statusLabel = st => st.status === "dept" && DEPTS[st.place] ? `${DEPTS[st.place].icon} ไปห้อง${DEPTS[st.place].name}` : STATUS_LABELS[st.status] || "ไม่อยู่";
+const statusIcon = st => st.status === "dept" && DEPTS[st.place] ? DEPTS[st.place].icon : STATUS_ICON[st.status] || "💤";
+STATUS_LABELS.dept = "🏢 ไปแผนก";
 const TASK_STATUS = { new:"🆕 ใหม่", doing:"🔨 กำลังทำ", review:"📤 รอตรวจ", done:"✅ ปิดแล้ว" };
 const TASK_POINTS = { normal:10, urgent:20 };
 const SAY_MS = 10000;
@@ -322,7 +331,7 @@ const DRAW_ORDER = ["5", "6", "7", "8", "9", "10", "2", "4", "1", "3"];   // bac
 const HEADS = {};      // seat -> { hx, hy } screen position of the cat head (logical px)
 let PLACE_HEADS = [];  // cats away from their desk (meeting, lunch, toilet, home, mall): [{ username, name, hx, hy, s }]
 // floating islands outside the office: screen offset (logical px) added to iso() of their own small floor
-const HOME_OFF = [-262, 352], MALL_OFF = [446, -44], BEACH_OFF = [266, 452], SICK_OFF = [488, 328];
+const DEPT_OFF = [-54, 410], HOME_OFF = [-262, 352], MALL_OFF = [446, -44], BEACH_OFF = [316, 462], SICK_OFF = [488, 328];
 
 const cv = document.getElementById("cv");
 const g = cv.getContext("2d");
@@ -491,7 +500,7 @@ function drawSeat(id) {
   if (away) {                                       // status icon where the cat would be
     g.font = "22px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
     g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(STATUS_ICON[away.status] || "💤", hx, hy + 4 + (tick % 20 < 10 ? 0 : -1));
+    g.fillText(statusIcon(away), hx, hy + 4 + (tick % 20 < 10 ? 0 : -1));
   }
   withPen(g, hx * K, hy * K, 2 * K, () => {
     if (hasCat && mood === "work") drawPaws(look, 13, typing, tick);
@@ -557,8 +566,65 @@ function island(off, w, d, top, fn) {
   fn();
   g.restore();
 }
+// 🏢 department building: 8 small rooms (2 rows of 4), status "dept" + place
+function deptProp(k, x, y) {
+  const desk = (c = "#d9b48c") => cube(x + 0.25, y + 0.12, 0.85, 0.4, 14, 0, c);
+  if (k === "desk") { desk(); cube(x + 0.45, y + 0.16, 0.5, 0.06, 14, 14, "#3d3541"); cube(x + 0.47, y + 0.21, 0.46, 0.01, 11, 16, "#7fb2ff"); }   // desk + computer
+  if (k === "plant") { for (const [ox, h] of [[0.25, 22], [0.85, 16]]) { cube(x + ox, y + 0.15, 0.3, 0.3, 10, 0, "#e8879f"); blob(x + ox + 0.15, y + 0.3, 10 + h, 9, "#6dbf7f"); blob(x + ox + 0.08, y + 0.32, 6 + h, 6, "#58a86c"); } }
+  if (k === "calc") { desk(); cube(x + 0.35, y + 0.2, 0.22, 0.18, 2, 14, "#6d6875"); cube(x + 0.7, y + 0.18, 0.3, 0.25, 4, 14, "#ffffff"); }       // calculator + papers
+  if (k === "sofa") { cube(x + 0.2, y + 0.12, 0.85, 0.35, 9, 0, "#a98be0"); cube(x + 0.2, y + 0.08, 0.85, 0.1, 18, 0, "#9575d6");                  // sofa
+                    cube(x + 1.12, y + 0.15, 0.18, 0.18, 8, 0, "#e8879f"); blob(x + 1.21, y + 0.24, 16, 6, "#6dbf7f"); }
+  if (k === "printer") { desk(); cube(x + 0.75, y + 0.16, 0.3, 0.3, 7, 14, "#f2f2f2"); cube(x + 0.8, y + 0.2, 0.2, 0.2, 1, 21, "#ffffff"); cube(x + 0.32, y + 0.18, 0.3, 0.24, 3, 14, "#ffd36b"); }   // printer + folder
+  if (k === "phone") { desk(); cube(x + 0.35, y + 0.2, 0.18, 0.14, 4, 14, "#e0474c"); for (let i = 0; i < 3; i++) cube(x + 0.7, y + 0.18, 0.3, 0.24, 1, 14 + i * 2, i % 2 ? "#ffffff" : "#f6e7c8"); }   // phone + invoices
+  if (k === "boxes") { cube(x + 0.15, y + 0.12, 1.0, 0.5, 3, 0, "#b5895f");                                                                         // pallet + boxes
+                    cube(x + 0.18, y + 0.15, 0.42, 0.42, 14, 3, "#d7a56d"); cube(x + 0.65, y + 0.15, 0.42, 0.42, 14, 3, "#c99558"); cube(x + 0.4, y + 0.18, 0.4, 0.38, 12, 17, "#e0b47a"); }
+  if (k === "safe") { cube(x + 0.25, y + 0.12, 0.55, 0.5, 24, 0, "#5d5866"); blob(x + 0.52, y + 0.62, 12, 3.2, "#ffd36b");                       // safe
+                     cube(x + 0.95, y + 0.2, 0.25, 0.2, 3, 0, "#7fd190"); cube(x + 0.95, y + 0.2, 0.25, 0.2, 3, 3, "#8fe0a0"); }                    // cash
+  if (k === "cabinet") { for (const ox of [0.2, 0.62]) { cube(x + ox, y + 0.12, 0.38, 0.4, 30, 0, "#9fb6c9");                                       // filing cabinets
+                     for (const z of [8, 17, 26]) cube(x + ox + 0.1, y + 0.52, 0.18, 0.01, 1.5, z, "#5d6b82"); } }
+  if (k === "board") { cube(x + 0.35, y + 0.15, 0.05, 0.05, 30, 0, "#8d7a72"); cube(x + 0.85, y + 0.15, 0.05, 0.05, 30, 0, "#8d7a72");             // poster board
+                     poly([iso(x + 0.3, y + 0.17, 14), iso(x + 0.95, y + 0.17, 14), iso(x + 0.95, y + 0.17, 36), iso(x + 0.3, y + 0.17, 36)], "#ffffff", "#c2416b", 1.5);
+                     poly([iso(x + 0.4, y + 0.17, 20), iso(x + 0.6, y + 0.17, 28), iso(x + 0.75, y + 0.17, 24), iso(x + 0.88, y + 0.17, 32)], null, "#e0474c", 1.5); }   // chart going up
+}
+const DEPT_ROOM = 1.8;                     // size of one department room (world units)
+const deptRows = () => Math.max(1, Math.ceil(DEPT_LIST.length / 4));
+const deptRowDepth = () => 2 * DEPT_ROOM / deptRows();   // the building keeps its size; more rows = shallower rooms
+function deptBuilding() {
+  if (!DEPT_LIST.length) return;
+  const R = DEPT_ROOM, rows = deptRows(), RD = deptRowDepth();
+  island(DEPT_OFF, 4 * R, 2 * R, "#efe7f1", () => {
+    cube(0, -0.1, 4 * R, 0.1, 34, 0, "#ead7e4");                          // back walls
+    cube(-0.1, 0, 0.1, 2 * R, 34, 0, "#dcc3d4");
+    const away = at("dept"), most = rows > 2 ? 2 : 3;
+    DEPT_LIST.forEach((d, n) => {
+      const x = (n % 4) * R, y = Math.floor(n / 4) * RD, row = Math.floor(n / 4);
+      floorQuad(x + 0.04, y + 0.04, R - 0.08, RD - 0.08, d.color);
+      deptProp(d.prop, x, y);
+      away.filter(u => STATUSES[u.username].place === d.key).slice(0, most)
+        .forEach((u, i) => placeCat(u, x + [0.5, 1.25, 0.95][i], y + RD * [0.56, 0.62, 0.84][i], 22, rows > 2 ? 0.9 : 1.0, DEPT_OFF));
+      if (n % 4 < 3) cube(x + R - 0.03, y, 0.06, RD, 16, 0, "#d9c2d2");     // wall to the next room
+      if (row < rows - 1) cube(x + 0.75, y + RD - 0.03, R - 0.75, 0.06, 12, 0, "#d9c2d2");   // wall to the row in front (doorway on the left)
+    });
+  });
+}
+
+// smiling sun over the house; its rays turn slowly
+function drawSun(cx, cy) {
+  const T = Math.PI * 2, t = Date.now() / 5000;
+  g.fillStyle = "rgba(255,211,107,.22)"; g.beginPath(); g.arc(cx, cy, 27, 0, T); g.fill();
+  g.strokeStyle = "#ffbf3c"; g.lineWidth = 2.6; g.lineCap = "round";
+  for (let i = 0; i < 10; i++) { const a = t + i / 10 * T; g.beginPath(); g.moveTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18); g.lineTo(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24); g.stroke(); }
+  g.lineCap = "butt";
+  g.fillStyle = "#ffd36b"; g.beginPath(); g.arc(cx, cy, 14, 0, T); g.fill();
+  g.fillStyle = "#ffe9a8"; g.beginPath(); g.arc(cx - 4, cy - 5, 4, 0, T); g.fill();
+  g.fillStyle = "#5b3b3f"; g.fillRect(cx - 6, cy - 3, 2, 3); g.fillRect(cx + 4, cy - 3, 2, 3);
+  g.strokeStyle = "#5b3b3f"; g.lineWidth = 1.4; g.beginPath(); g.arc(cx, cy + 1, 4.5, 0.25, Math.PI - 0.25); g.stroke();
+  g.fillStyle = "rgba(245,139,111,.55)"; g.fillRect(cx - 10, cy + 2, 3, 2); g.fillRect(cx + 7, cy + 2, 3, 2);
+}
+
 // 🏠 WFH: a little house
 function homeIsland() {
+  drawSun(46, 432);
   island(HOME_OFF, 3.4, 3.4, "#b4e0a6", () => {
     floorQuad(1.2, 1.9, 0.5, 1.5, "#e9dcc6");                           // path
     cube(0.3, 0.3, 2.1, 1.6, 42, 0, "#fff3e0");                          // walls
@@ -683,6 +749,7 @@ function render() {
   props();
   canteen();
   toilet();
+  deptBuilding();
   homeIsland();
   beachIsland();
   sickIsland();
@@ -693,7 +760,7 @@ function render() {
 const pct = (sx, sy) => `left:${sx / LW * 100}%;top:${sy / LH * 100}%`;
 let leftUsed = false;
 function layoutLabels() {
-  ov.querySelectorAll(".zone,.wallsign,.num").forEach(e => e.remove());
+  ov.querySelectorAll(".zone,.wallsign,.num,.dsign").forEach(e => e.remove());
   const add = html => ov.insertAdjacentHTML("beforeend", html);
   const [sx, sy] = iso(0.02, 9.35, 118);
   add(`<div class="wallsign" style="${pct(sx, sy)}">🐾 OFFICE</div>`);
@@ -701,8 +768,13 @@ function layoutLabels() {
   if (!leftUsed) add(`<div class="zone" style="${pct(...iso(3.0, 7.0, 70))}">โต๊ะว่าง<small>เปิดได้ในหลังบ้าน</small></div>`);
   add(`<div class="zone" style="${pct(...iso(16.4, 4.9, 4))}">ทีมแมว</div>`);
   const offPct = (off, x, y, z) => { const [a, b] = iso(x, y, z); return pct(a + off[0], b + off[1]); };
-  add(`<div class="zone" style="${pct(...iso(10.6, 11.0, -6))}">🍚 ห้องอาหาร</div>`);
-  add(`<div class="zone" style="${pct(...iso(15.4, 11.0, -6))}">🚻 ห้องน้ำ</div>`);
+  add(`<div class="zone" style="${pct(...iso(10.1, 10.6, 4))}">🍚 ห้องอาหาร</div>`);
+  if (DEPT_LIST.length) add(`<div class="zone" style="${offPct(DEPT_OFF, -0.1, 2 * DEPT_ROOM, 52)}">🏢 อาคารแผนก</div>`);
+  DEPT_LIST.forEach((d, n) => {                                           // signs: first row on the back wall, other rows on the wall behind them
+    const x = (n % 4 + 0.5) * DEPT_ROOM, row = Math.floor(n / 4);
+    add(`<div class="dsign" style="${row ? offPct(DEPT_OFF, x + 0.35, row * deptRowDepth(), 20) : offPct(DEPT_OFF, x, 0, 40)}">${esc(d.name)}</div>`);
+  });
+  add(`<div class="zone" style="${pct(...iso(15.2, 10.4, 4))}">🚻 ห้องน้ำ</div>`);
   add(`<div class="zone" style="${offPct(HOME_OFF, 1.4, 1.1, 96)}">🏠 บ้าน <small>WFH</small></div>`);
   add(`<div class="zone" style="${offPct(MALL_OFF, 1.8, 1.0, 104)}">🛍️ ห้าง <small>ออกไปข้างนอก</small></div>`);
   add(`<div class="zone" style="${offPct(BEACH_OFF, 5.0, 3.6, -16)}">🏖️ ลาพักร้อน</div>`);
@@ -729,7 +801,7 @@ function renderBubbles() {
     b.style.cssText = pct(h.hx, h.hy - 40);
     b.innerHTML = !u ? `<b>${id}</b>โต๊ะว่าง`
       : say ? `<b>${id}</b>💬 ${esc(say.text)}`
-      : away ? `<b>${id}</b>${esc(u.name)} · ${esc(STATUS_LABELS[away.status] || "ไม่อยู่")} · ${awayFor(away)}`
+      : away ? `<b>${id}</b>${esc(u.name)} · ${esc(statusLabel(away))} · ${awayFor(away)}`
       : `<b>${id}</b>${esc(u.name)} · ${u.online ? (u.visible ? "ออนไลน์" : "พักหน้าจอ 💤") : "ออฟไลน์"}`;
     b.title = b.textContent;
     ov.appendChild(b);
@@ -762,6 +834,11 @@ async function syncOnce() {
     if (!r.ok) throw new Error();
     const j = await r.json();
     ME = j.me; USERS = j.users; TASKS = j.tasks; TODAY = j.today;
+    const sig = JSON.stringify(j.depts || []);
+    if (sig !== deptSig) {                         // department rooms changed: new signs and menu
+      deptSig = sig; DEPT_LIST = j.depts || []; DEPTS = Object.fromEntries(DEPT_LIST.map(d => [d.key, d]));
+      layoutLabels(); document.getElementById("stbar").dataset.cur = "";
+    }
     BYNAME = Object.fromEntries(USERS.map(u => [u.username, u]));
     SEATUSER = {}; for (const u of USERS) if (u.seat) SEATUSER[u.seat] = u;
     STATUSES = Object.fromEntries(j.statuses.map(s => [s.user, s]));
@@ -854,20 +931,25 @@ function renderOnline() {
   const list = USERS.filter(u => u.online);
   const html = list.length ? list.map(u => {
     const st = STATUSES[u.username];
-    return `<span class="chip"${st ? ` title="${esc(STATUS_LABELS[st.status])} · ${awayFor(st)}"` : ""}><img src="${icon(u)}" alt=""><i${st ? ' style="background:var(--warn)"' : !u.visible ? ' style="background:#8a7f88"' : ""}></i>${esc(u.name)}${u.seat ? ` · โต๊ะ ${u.seat}` : ""}${st ? ` ${STATUS_ICON[st.status]}` : ""}</span>`;
+    return `<span class="chip"${st ? ` title="${esc(statusLabel(st))} · ${awayFor(st)}"` : ""}><img src="${icon(u)}" alt=""><i${st ? ' style="background:var(--warn)"' : !u.visible ? ' style="background:#8a7f88"' : ""}></i>${esc(u.name)}${u.seat ? ` · โต๊ะ ${u.seat}` : ""}${st ? ` ${statusIcon(st)}` : ""}</span>`;
   }).join("") : `<span style="color:var(--dim)">ยังไม่มีใครออนไลน์</span>`;
   const el = document.getElementById("online");
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 
 function renderStatusBar() {
-  const cur = (STATUSES[ME.username] || {}).status || "";
-  const bar = document.getElementById("stbar");
-  if (bar.dataset.cur === cur) return;
-  bar.dataset.cur = cur;
+  const mine = STATUSES[ME.username] || {}, cur = mine.status || "", place = mine.place || "";
+  const bar = document.getElementById("stbar"), menu = document.getElementById("deptMenu");
+  if (bar.dataset.cur === cur + ":" + place) return;
+  bar.dataset.cur = cur + ":" + place;
+  const set = (status, place) => { menu.hidden = true; post("/api/status", { status, place }).then(sync, e => alert(e.message)); };
   const btn = (st, label) => `<button data-st="${st}" class="${cur === st ? "on" : ""}">${label}</button>`;
-  bar.innerHTML = btn("", "✅ อยู่โต๊ะ") + Object.entries(STATUS_LABELS).map(([k, v]) => btn(k, v)).join("");
-  bar.querySelectorAll("button").forEach(b => b.onclick = () => post("/api/status", { status: b.dataset.st }).then(sync, e => alert(e.message)));
+  bar.innerHTML = btn("", "✅ อยู่โต๊ะ") + Object.entries(STATUS_LABELS).map(([k, v]) =>
+    btn(k, k === "dept" && cur === "dept" && DEPTS[place] ? `${esc(DEPTS[place].icon)} ห้อง${esc(DEPTS[place].name)} ▾` : k === "dept" ? v + "… ▾" : v)).join("");
+  bar.querySelectorAll("button").forEach(b => b.onclick = () => b.dataset.st === "dept" ? (menu.hidden = !menu.hidden) : set(b.dataset.st));
+  menu.innerHTML = DEPT_LIST.length ? DEPT_LIST.map(d => `<button data-p="${esc(d.key)}" class="${cur === "dept" && place === d.key ? "on" : ""}">${esc(d.icon)} ${esc(d.name)}</button>`).join("")
+    : `<span style="color:var(--dim);font-size:12px">ยังไม่มีแผนก · admin เพิ่มได้ในหลังบ้าน</span>`;
+  menu.querySelectorAll("button").forEach(b => b.onclick = () => set("dept", b.dataset.p));
 }
 
 async function post(path, body) {

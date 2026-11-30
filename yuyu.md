@@ -10,14 +10,14 @@
 | `package.json` / `package-lock.json` | dependency `web-push` (Railway รัน `npm install` ให้เอง) |
 | `public/index.html` | หน้าหลัก: ห้อง isometric + แชท + บอร์ดงาน |
 | `public/login.html` | หน้า login / สร้าง admin คนแรก |
-| `public/admin.html` | หลังบ้าน (admin): เพิ่มคน, สิทธิ์, โต๊ะ, แมว, คะแนน, รหัสผ่าน |
+| `public/admin.html` | หลังบ้าน (admin): เพิ่มคน, สิทธิ์, โต๊ะ, แมว, คะแนน, รหัสผ่าน, แผนกในอาคารแผนก |
 | `public/cats.js` | โค้ดวาดแมวพิกเซล ใช้ร่วมกันหลายหน้า |
 | `public/sw.js` | service worker: รับ push แล้วแสดงแจ้งเตือน, กดแจ้งเตือนแล้วเปิดแอปไปที่แชท/งานนั้น |
 | `public/manifest.webmanifest` + `public/*.png` | ทำให้ติดตั้งเป็นแอปบนมือถือได้ (ชื่อ, สี, ไอคอน) |
 | `tools/make-icons.js` | สร้างไอคอนแอปจากแมวใน cats.js (`node tools/make-icons.js`) |
 | `agent/uninstall.ps1` | ใช้ถอน agent ตัวเก่าออกจากเครื่องในออฟฟิศ |
 
-ข้อมูลทั้งหมดเก็บเป็นไฟล์ JSON ใน `DATA_DIR` (Railway Volume `/data`): `users.json`, `sessions.json`, `chat.json`, `statuses.json`, `tasks.json`, `push.json` (เครื่องที่เปิดแจ้งเตือน), `vapid.json` (กุญแจส่ง push สร้างเองครั้งแรก ห้ามลบ ไม่งั้นทุกเครื่องต้องกดเปิดแจ้งเตือนใหม่) **ต้องตั้ง `DATA_DIR` ไว้เสมอ** ถ้าไม่ตั้ง ทุกอย่างรวมถึงบัญชีผู้ใช้จะหายเมื่อ deploy ใหม่
+ข้อมูลทั้งหมดเก็บเป็นไฟล์ JSON ใน `DATA_DIR` (Railway Volume `/data`): `users.json`, `sessions.json`, `chat.json`, `statuses.json`, `tasks.json`, `push.json` (เครื่องที่เปิดแจ้งเตือน), `depts.json` (แผนกในอาคารแผนก), `vapid.json` (กุญแจส่ง push สร้างเองครั้งแรก ห้ามลบ ไม่งั้นทุกเครื่องต้องกดเปิดแจ้งเตือนใหม่) **ต้องตั้ง `DATA_DIR` ไว้เสมอ** ถ้าไม่ตั้ง ทุกอย่างรวมถึงบัญชีผู้ใช้จะหายเมื่อ deploy ใหม่
 
 ---
 ## โครงสร้างโปรเจกต์ (เดิม — ก่อนครั้งที่ 21)
@@ -40,6 +40,19 @@
 - Repo: https://github.com/OtakuOtaku/office-monitor (branch `main`)
 
 ## ประวัติการแก้ไข
+
+### 2026-11-30 (ครั้งที่ 28) — ดวงอาทิตย์ที่บ้าน + อาคารแผนก (admin เพิ่ม/แก้แผนกเองได้)
+ผู้ใช้ขอดวงอาทิตย์ที่บ้าน และห้องเล็กๆ บอกว่าไปทำงานที่แผนกไหน (บัญชี, HR, ธุรการขาย, ลูกหนี้, คลังสินค้า, การเงิน, DCC, การตลาด) และให้ admin เพิ่มห้องเองได้
+- **สถานะใหม่ `dept` + `place`** (`server.js`): `POST /api/status {status:"dept", place}` ต้องเป็นแผนกที่มีอยู่ ข้อความในแชท เช่น "💰 ไปห้องการเงิน" (`statusText()`)
+- **รายการแผนก** เก็บใน `DATA_DIR/depts.json` (ครั้งแรกใช้ `DEFAULT_DEPTS` 8 แผนก) แต่ละแผนก `{key, name, icon, color, prop}` สูงสุด 12 (`DEPT_MAX`) ส่งไปหน้าเว็บใน `/api/sync` (`depts`)
+  - `POST /api/admin/depts {depts:[...]}` (admin) บันทึกทั้งรายการตามลำดับห้อง แผนกใหม่ได้ key สุ่ม ถ้าลบแผนกที่มีคนอยู่ คนนั้นกลับโต๊ะ
+  - `prop` = ของในห้อง: desk, calc, sofa, printer, phone, boxes, safe, cabinet, board, plant (`DEPT_PROPS`, วาดใน `deptProp()`)
+- **`public/admin.html`**: ส่วน "🏢 แผนกในอาคารแผนก" แก้ไอคอน/ชื่อ/สีพื้น/ของในห้อง, เลื่อนขึ้นลง, ลบ, เพิ่ม แล้วกด "บันทึกแผนก"
+- **`public/index.html`**:
+  - `deptBuilding()` อาคารแผนกใต้ออฟฟิศ (`DEPT_OFF`) ขนาดคงที่ 4 ห้องต่อแถว ถ้าเกิน 8 แผนกจะเป็น 3 แถวและห้องตื้นลง (`deptRows()`, `deptRowDepth()`) ห้องละ 3 คน (3 แถว = 2 คน) ป้ายชื่อแผนก `.dsign`
+  - ปุ่ม "🏢 ไปแผนก… ▾" ใต้แชทเปิดเมนูเลือกแผนก (`#deptMenu`) `statusLabel()`/`statusIcon()` ใช้แทน STATUS_LABELS/STATUS_ICON ตรงๆ
+  - `drawSun()` ดวงอาทิตย์หน้ายิ้ม รัศมีหมุนช้าๆ เหนือบ้าน WFH
+  - ย้ายป้ายห้องอาหาร/ห้องน้ำเข้าไปในห้อง, ชายหาดเลื่อนขวา (`BEACH_OFF`)
 
 ### 2026-11-30 (ครั้งที่ 27) — แมวขยับได้ + ชายหาดใหญ่ขึ้น (commit `545393e`)
 ผู้ใช้ถามว่าทำไมแมวนิ่งไม่ขยับ และขอให้ขยายห้องลาพักร้อน
