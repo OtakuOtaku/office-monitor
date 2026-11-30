@@ -8,14 +8,36 @@
   :root { --bg:#14161c; --card:#1e2129; --line:#2c303b; --txt:#e6e8ee; --dim:#8b91a1; --ok:#3ecf8e; --warn:#f5b942; --bad:#ef5b5b; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui, "Noto Sans Thai", sans-serif; }
-  header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
   h1 { font-size:18px; margin:0; }
   .sum { color:var(--dim); }
-  main { padding:20px 24px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .demo { background:#5b3fd1; color:#fff; font-size:11px; padding:2px 8px; border-radius:10px; }
+
+  /* room */
+  .roomwrap { padding:16px 20px 0; }
+  .room { position:relative; width:100%; max-width:1280px; margin:0 auto; aspect-ratio:320/180; }
+  .room canvas { width:100%; height:100%; image-rendering:pixelated; display:block; border-radius:8px; border:1px solid var(--line); }
+  .bubble { position:absolute; transform:translate(-50%,-100%); background:#fff; color:#111; font-size:clamp(9px,1.05vw,13px);
+            padding:3px 8px; border-radius:6px; white-space:nowrap; max-width:min(300px,24vw); overflow:hidden; text-overflow:ellipsis;
+            box-shadow:0 2px 0 #0004; cursor:pointer; border:2px solid #111; font-weight:500; }
+  .bubble::after { content:""; position:absolute; left:50%; bottom:-7px; transform:translateX(-50%);
+            border:5px solid transparent; border-top-color:#111; }
+  .lbl { position:absolute; transform:translateX(-50%); color:#6b7180; font-size:clamp(9px,1vw,13px); }
+  .num { position:absolute; transform:translate(-50%,-50%); color:#fff; background:#1a7f3c; font:700 clamp(9px,1vw,13px)/1 monospace;
+         padding:2px 5px; border-radius:4px; }
+  .bubble b { font-weight:700; margin-right:4px; }
+  .bubble.off { background:#3a3e4a; color:#c9ccd6; }
+  .bubble.hot { background:#ffe1e1; }
+  .bubble.sel { outline:3px solid #5b8cff; }
+
+  /* cards */
+  main { padding:16px 20px 24px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); max-width:1320px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; cursor:pointer; }
   .card.off { opacity:.55; }
+  .card.sel { border-color:#5b8cff; }
   .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .name { font-weight:600; font-size:15px; }
+  .seat { background:#2c303b; color:var(--dim); font-size:11px; padding:1px 7px; border-radius:8px; margin-left:6px; }
   .dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:6px; }
   .user { color:var(--dim); font-size:12px; margin-top:2px; }
   .doing { margin:10px 0; padding:8px 10px; background:#262a34; border-radius:6px; min-height:36px; }
@@ -24,61 +46,333 @@
   .bar > i { display:block; height:100%; }
   .row { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); }
   ul { margin:6px 0 0; padding-left:16px; font-size:12px; color:var(--dim); }
-  .empty { color:var(--dim); padding:40px 24px; }
+  .empty { color:var(--dim); padding:8px 20px; max-width:1320px; margin:0 auto; }
+  code { background:#262a34; padding:1px 5px; border-radius:4px; }
 </style>
 </head>
 <body>
 <header>
   <h1>🖥️ Office Monitor</h1>
   <span class="sum" id="sum">กำลังโหลด…</span>
+  <span class="demo" id="demoTag" hidden>DEMO</span>
 </header>
+
+<div class="roomwrap">
+  <div class="room" id="room">
+    <canvas id="cv" width="320" height="180"></canvas>
+    <div class="lbl" style="left:22%;top:88%">ยังไม่ได้ติดตั้ง</div>
+  </div>
+</div>
+
+<div class="empty" id="hint" hidden></div>
 <main id="grid"></main>
-<div class="empty" id="empty" hidden>ยังไม่มีเครื่องส่งข้อมูลเข้ามา ติดตั้ง agent ที่คอมก่อนนะ</div>
 
 <script>
+// ---------- seats: pixel positions in the 320x180 room ----------
+// face: "front" = sits behind the desk facing us (head above monitor)
+//       "back"  = sits in front of the desk, back to us
+const SEATS = {
+  "2": { x: 190, y: 70, face: "front" },
+  "4": { x: 215, y: 70, face: "front" },
+  "1": { x: 243, y: 70, face: "front" },
+  "3": { x: 284, y: 70, face: "back"  },
+};
+
+const DEMO = new URLSearchParams(location.search).has("demo");
+let seatMap = {};      // seat -> HOSTNAME (from SEAT_MAP)
+let machines = [];     // from API
+let selected = null;   // hostname
+let tick = 0;
+
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const color = v => v >= 85 ? "var(--bad)" : v >= 60 ? "var(--warn)" : "var(--ok)";
 
-function doing(m) {
-  if (!m.online) return `<small>ออฟไลน์</small>ไม่ได้ส่งข้อมูลมา ${m.agoSec} วินาที`;
-  if (m.activeWindow && m.activeWindow.app)
-    return `<small>กำลังใช้</small>${esc(m.activeWindow.app)} — ${esc(m.activeWindow.title)}`;
+// ---------- data ----------
+function demoData() {
+  const t = Date.now() / 1000;
+  const wob = (b, a, s) => Math.max(0, Math.min(100, Math.round(b + a * Math.sin(t / s))));
+  return [
+    { hostname:"PC-ACC01", user:"OFFICE\\som", online:true, cpu:wob(35,20,3), ramUsedGB:9.2, ramTotalGB:16, uptimeH:2.4,
+      topProcs:[{name:"EXCEL",cpu:wob(25,15,3)},{name:"chrome",cpu:6}], activeWindow:{app:"EXCEL",title:"งบเดือน พ.ย. 2569.xlsx"} },
+    { hostname:"PC-DEV02", user:"OFFICE\\nok", online:true, cpu:wob(88,8,2), ramUsedGB:27.1, ramTotalGB:32, uptimeH:30.1,
+      topProcs:[{name:"node",cpu:wob(70,10,2)},{name:"Code",cpu:12}], activeWindow:null },
+    { hostname:"PC-SHARE04", user:null, online:true, cpu:2, ramUsedGB:3.1, ramTotalGB:8, uptimeH:200,
+      topProcs:[], activeWindow:null },
+    { hostname:"PC-DES03", user:"OFFICE\\may", online:false, agoSec:540, cpu:0, ramUsedGB:0, ramTotalGB:16, uptimeH:0, topProcs:[] },
+  ];
+}
+
+async function load() {
+  if (DEMO) {
+    seatMap = { "1":"PC-ACC01", "2":"PC-DEV02", "3":"PC-DES03", "4":"PC-SHARE04" };
+    machines = demoData();
+    return;
+  }
+  const [cfg, list] = await Promise.all([
+    fetch("/api/config").then(r => r.json()).catch(() => ({ seats:{} })),
+    fetch("/api/machines").then(r => r.json()),
+  ]);
+  seatMap = cfg.seats || {};
+  machines = list;
+}
+
+// which machine sits in which seat
+function seatAssignments() {
+  const bySeat = {};
+  const byHost = Object.fromEntries(machines.map(m => [m.hostname.toUpperCase(), m]));
+  const used = new Set();
+  for (const s of Object.keys(SEATS)) {
+    const h = seatMap[s];
+    if (h) { bySeat[s] = byHost[h] || { hostname:h, online:false, missing:true }; used.add(h); }
+  }
+  // no SEAT_MAP yet: fill empty seats with unassigned machines in name order
+  if (!Object.keys(seatMap).length) {
+    const free = machines.filter(m => !used.has(m.hostname.toUpperCase()));
+    for (const s of ["1","2","3","4"]) if (!bySeat[s] && free.length) bySeat[s] = free.shift();
+  }
+  return bySeat;
+}
+
+function doingText(m) {
+  if (!m || m.missing) return "ยังไม่ได้ติดตั้ง";
+  if (!m.online) return "ดับ / ไม่ได้ส่งข้อมูล";
+  if (m.activeWindow && m.activeWindow.app) return `${m.activeWindow.app} — ${m.activeWindow.title}`;
   const p = (m.topProcs || [])[0];
-  if (p && p.cpu >= 5) return `<small>งานหลักตอนนี้</small>${esc(p.name)} (${p.cpu}% CPU)`;
-  return `<small>สถานะ</small>ว่าง 💤`;
+  if (p && p.cpu >= 5) return `${p.name} (${p.cpu}%)`;
+  if (!m.user) return "ไม่มีคนล็อกอิน";
+  return "ว่าง 💤";
+}
+const isBusy = m => m && m.online && (m.cpu >= 10 || ((m.topProcs||[])[0]?.cpu || 0) >= 5);
+
+// ---------- pixel drawing ----------
+const cv = document.getElementById("cv");
+const g = cv.getContext("2d");
+g.imageSmoothingEnabled = false;
+const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x|0, y|0, w|0, h|0); };
+
+function drawRoom() {
+  // back wall
+  R(0, 0, 320, 56, "#d9dade");
+  R(0, 3, 320, 2, "#f3b866");        // warm LED strip
+  R(0, 5, 320, 1, "#f7d9a8");
+  for (const [x, y] of [[40,10],[105,12],[150,9],[230,10],[290,9]]) { R(x, y, 6, 2, "#fffbe8"); }
+  // left wall pipe
+  R(4, 6, 2, 50, "#eceef2");
+  // glass meeting room (back, middle-left)
+  R(118, 14, 92, 42, "#9aa7ad");
+  for (let i = 0; i < 4; i++) R(120 + i * 22, 16, 20, 40, i === 3 ? "#7f8d94" : "#b9c6cb");
+  for (let i = 0; i <= 4; i++) R(118 + i * 22, 14, 2, 42, "#2d3236");
+  R(124, 40, 70, 3, "#c7a27a");      // table inside
+  // aircons
+  R(214, 18, 22, 7, "#f4f4f4"); R(214, 24, 22, 1, "#bdbdbd");
+  R(282, 14, 30, 8, "#f4f4f4"); R(282, 21, 30, 1, "#bdbdbd");
+  // windows with wood slats (right)
+  R(214, 28, 22, 28, "#2b2f33"); R(216, 30, 18, 26, "#3e4a4f");
+  R(250, 26, 70, 30, "#1f2326");
+  for (let i = 0; i < 3; i++) {
+    R(253 + i * 22, 28, 19, 28, "#b5673c");
+    for (let k = 0; k < 19; k += 3) R(253 + i * 22 + k, 28, 1, 28, "#8e4c2a");
+  }
+  // floor
+  R(0, 56, 320, 124, "#c9ccd0");
+  for (let y = 56; y < 180; y += 12) R(0, y, 320, 1, "#bcc0c5");
+  for (let x = 0; x < 320; x += 16) R(x, 56, 1, 124, "#bcc0c5");
+  R(0, 56, 320, 2, "#a9adb3");       // skirting
+}
+
+function deskH(x, y, w, dim) {
+  const top = dim ? "#8f7a63" : "#b98a5a", edge = dim ? "#6d5c4a" : "#8a6440", leg = dim ? "#3a3a3a" : "#222";
+  R(x, y, w, 8, top); R(x, y + 8, w, 2, edge);
+  R(x + 1, y + 10, 2, 16, leg); R(x + w - 3, y + 10, 2, 16, leg);
+}
+function drawers(x, y, dim) {
+  R(x, y, 14, 20, dim ? "#8f7a63" : "#b98a5a");
+  for (let i = 0; i < 3; i++) { R(x, y + 6 * i + 5, 14, 1, dim ? "#6d5c4a" : "#8a6440"); R(x + 6, y + 6 * i + 2, 3, 1, "#ddd"); }
+  R(x + 1, y + 20, 2, 1, "#111"); R(x + 11, y + 20, 2, 1, "#111");
+}
+function chairBack(x, y) {             // chair seen from behind
+  R(x - 6, y, 12, 13, "#1d1f24"); R(x - 5, y + 1, 10, 11, "#2b2e35");
+  R(x - 1, y + 13, 2, 5, "#555"); R(x - 6, y + 18, 12, 1, "#777");
+  R(x - 7, y + 19, 2, 2, "#111"); R(x + 5, y + 19, 2, 2, "#111");
+}
+
+function monitor(x, y, w, state, seed) {
+  // state: off | lock | idle | busy | hot
+  R(x, y, w, 10, "#151515");
+  const inner = { off:"#0c0c0c", lock:"#1b2a4a", idle:"#dfe7f1", busy:"#eef3fa", hot:"#ffd9d4" }[state];
+  R(x + 1, y + 1, w - 2, 8, inner);
+  if (state === "busy" || state === "hot") {            // scrolling code lines
+    for (let i = 0; i < 4; i++) {
+      const len = 3 + ((seed * 7 + i * 5 + (tick >> 1)) % (w - 6));
+      R(x + 2, y + 2 + i * 2, Math.min(len, w - 4), 1, i % 2 ? "#5b8cff" : "#3a3f55");
+    }
+  } else if (state === "idle") {
+    R(x + 2, y + 2, w - 4, 1, "#9fb0c8"); R(x + 2, y + 4, (w - 4) >> 1, 1, "#9fb0c8");
+  } else if (state === "lock") {
+    R(x + (w >> 1) - 1, y + 4, 3, 3, "#8fb4ff");
+  }
+  R(x + (w >> 1) - 1, y + 10, 2, 2, "#222"); R(x + (w >> 1) - 4, y + 12, 8, 1, "#222");
+}
+
+function headFront(x, y, bob) {      // yellow round head with sunglasses
+  y += bob;
+  R(x - 4, y, 8, 1, "#f2b400"); R(x - 5, y + 1, 10, 7, "#ffcc22"); R(x - 4, y + 8, 8, 1, "#f2b400");
+  R(x - 5, y + 3, 4, 2, "#111"); R(x + 1, y + 3, 4, 2, "#111"); R(x - 1, y + 3, 2, 1, "#111");
+  R(x - 4, y + 3, 1, 1, "#666"); R(x + 2, y + 3, 1, 1, "#666");
+  R(x - 2, y + 6, 4, 1, "#7a3b00");
+}
+function personBack(x, y, bob) {     // seen from behind: hair + grey shirt, in chair
+  y += bob;
+  R(x - 6, y + 9, 12, 10, "#9aa3ad"); R(x - 7, y + 11, 2, 6, "#9aa3ad"); R(x + 5, y + 11, 2, 6, "#9aa3ad");
+  R(x - 4, y + 1, 8, 8, "#2a1f1a"); R(x - 3, y, 6, 1, "#2a1f1a");
+}
+
+function led(x, y, on) { R(x, y, 2, 2, on ? "#3ecf8e" : "#ef5b5b"); }
+
+function drawSeat(id, m) {
+  const s = SEATS[id];
+  const online = m && m.online;
+  const state = !online ? "off" : (m.cpu >= 85 ? "hot" : isBusy(m) ? "busy" : (m.user ? "idle" : "lock"));
+  const seed = Number(id);
+  const typing = online && m.user && isBusy(m);
+  const bob = typing ? ((tick + seed) % 4 < 2 ? 0 : 1) : 0;
+
+  if (s.face === "front") {
+    // chair top + person behind the desk, monitor in front
+    R(s.x - 6, s.y - 2, 12, 8, "#1d1f24");
+    if (online && m.user) headFront(s.x, s.y - 8, bob);
+    monitor(s.x - 9, s.y + 3, 18, state, seed);
+    led(s.x + 8, s.y + 14, online);
+  } else {
+    monitor(s.x - 10, s.y + 3, 20, state, seed);
+    led(s.x + 9, s.y + 14, online);
+    if (online && m.user) personBack(s.x, s.y + 12, bob); else chairBack(s.x, s.y + 16);
+  }
+  // little effects
+  if (online && m.user && !isBusy(m)) {                 // zzz
+    const zy = s.y - 12 - ((tick >> 1) % 6);
+    R(s.x + 7, zy, 3, 1, "#5b6b8a"); R(s.x + 8, zy + 1, 1, 1, "#5b6b8a"); R(s.x + 7, zy + 2, 3, 1, "#5b6b8a");
+  }
+  if (online && m.cpu >= 85 && tick % 6 < 3) R(s.x - 1, s.y - 16, 2, 4, "#ef5b5b"), R(s.x - 1, s.y - 11, 2, 1, "#ef5b5b");
+  if (id === String(selected && seatOf(selected))) {    // selection marker
+    R(s.x - 12, s.y + 34, 24, 1, "#5b8cff");
+  }
+}
+
+function drawFurniture() {
+  // ---- right cluster (monitored) ----
+  deskH(175, 82, 125, false);                           // back desk row (seats 2,4,1,3)
+  drawers(178, 92); drawers(256, 92);
+  // number tags on desk front
+  // front desk (no machines)
+  deskH(175, 128, 130, false);
+  drawers(178, 138); drawers(280, 138);
+  R(198, 120, 8, 10, "#c9b38f"); R(199, 118, 6, 2, "#ddd");          // snack jar
+  R(222, 122, 14, 6, "#d62f2f"); R(224, 120, 8, 3, "#e94a4a");      // red bag
+  R(246, 118, 10, 10, "#c69a62"); R(260, 116, 10, 12, "#f1f1f1");  // boxes / white bag
+  R(277, 121, 10, 7, "#e9e3d8");
+  chairBack(212, 140); chairBack(300, 140);
+  R(160, 132, 9, 14, "#8d9296"); R(160, 131, 9, 2, "#a4a9ad");     // trash bin
+  R(160, 80, 8, 12, "#8d9296");
+
+  // ---- left cluster (not monitored yet: dimmed) ----
+  g.globalAlpha = 0.45;
+  deskH(20, 76, 110, true); drawers(24, 86, true); drawers(110, 86, true);
+  deskH(8, 118, 120, true); drawers(12, 128, true); drawers(108, 128, true);
+  for (const [x, y] of [[40,66],[70,66],[100,66],[30,108],[62,108],[95,108]]) {
+    R(x - 6, y - 2, 12, 8, "#1d1f24"); monitor(x - 8, y + 3, 16, "off", 0);
+  }
+  R(132, 118, 10, 18, "#f2f2f2"); R(133, 120, 8, 1, "#ccc");        // air purifier
+  g.globalAlpha = 1;
+}
+
+let assignments = {};
+const seatOf = host => Object.keys(assignments).find(k => assignments[k] && assignments[k].hostname === host);
+
+function render() {
+  drawRoom();
+  drawFurniture();
+  for (const id of Object.keys(SEATS)) drawSeat(id, assignments[id]);
+  tick++;
+}
+
+// ---------- bubbles + cards ----------
+const room = document.getElementById("room");
+function renderBubbles() {
+  room.querySelectorAll(".bubble,.num").forEach(b => b.remove());
+  for (const [id, s] of Object.entries(SEATS)) {
+    const n = document.createElement("div"); n.className = "num"; n.textContent = id;
+    n.style.left = (s.x / 320 * 100) + "%"; n.style.top = (88 / 180 * 100) + "%";
+    room.appendChild(n);
+  }
+  for (const [id, s] of Object.entries(SEATS)) {
+    const m = assignments[id];
+    const b = document.createElement("div");
+    const off = !m || !m.online;
+    b.className = "bubble" + (off ? " off" : "") + (m && m.online && m.cpu >= 85 ? " hot" : "") + (m && m.hostname === selected ? " sel" : "");
+    // stagger bubbles so neighbours don't overlap
+    const lift = { "2": 14, "4": 30, "1": 46, "3": 14 }[id] || 14;
+    b.style.left = (s.x / 320 * 100) + "%";
+    b.style.top  = ((s.y - lift) / 180 * 100) + "%";
+    b.innerHTML = `<b>${id}</b>${m ? esc(m.hostname) + " · " : ""}${esc(doingText(m))}`;
+    b.title = b.textContent;
+    if (m) b.onclick = () => select(m.hostname);
+    room.appendChild(b);
+  }
 }
 
 function card(m) {
   const ramPct = m.ramTotalGB ? Math.round(m.ramUsedGB / m.ramTotalGB * 100) : 0;
   const user = m.user ? esc(m.user.split("\\").pop()) : "ไม่มีคนล็อกอิน";
-  return `<div class="card ${m.online ? "" : "off"}">
+  const seat = seatOf(m.hostname);
+  return `<div class="card ${m.online ? "" : "off"} ${m.hostname === selected ? "sel" : ""}" data-h="${esc(m.hostname)}">
     <div class="top">
-      <div><span class="dot" style="background:${m.online ? "var(--ok)" : "var(--bad)"}"></span><span class="name">${esc(m.hostname)}</span></div>
-      <span class="row">${m.online ? "ออนไลน์ " + m.uptimeH + " ชม." : "ดับ"}</span>
+      <div><span class="dot" style="background:${m.online ? "var(--ok)" : "var(--bad)"}"></span><span class="name">${esc(m.hostname)}</span>${seat ? `<span class="seat">โต๊ะ ${seat}</span>` : ""}</div>
+      <span class="row">${m.online ? "เปิดมา " + m.uptimeH + " ชม." : "ดับ " + (m.agoSec ?? "?") + " วิ"}</span>
     </div>
     <div class="user">👤 ${user}</div>
-    <div class="doing">${doing(m)}</div>
-    <div class="row"><span>CPU</span><span>${m.cpu}%</span></div>
-    <div class="bar"><i style="width:${m.cpu}%;background:${color(m.cpu)}"></i></div>
-    <div class="row"><span>RAM</span><span>${m.ramUsedGB} / ${m.ramTotalGB} GB</span></div>
+    <div class="doing"><small>กำลังทำ</small>${esc(doingText(m))}</div>
+    <div class="row"><span>CPU</span><span>${m.cpu ?? 0}%</span></div>
+    <div class="bar"><i style="width:${m.cpu ?? 0}%;background:${color(m.cpu)}"></i></div>
+    <div class="row"><span>RAM</span><span>${m.ramUsedGB ?? 0} / ${m.ramTotalGB ?? 0} GB</span></div>
     <div class="bar"><i style="width:${ramPct}%;background:${color(ramPct)}"></i></div>
     ${m.online && m.topProcs?.length ? `<ul>${m.topProcs.map(p => `<li>${esc(p.name)} — ${p.cpu}%</li>`).join("")}</ul>` : ""}
   </div>`;
 }
 
+function renderCards() {
+  const grid = document.getElementById("grid");
+  const list = [...machines].sort((a, b) => (seatOf(a.hostname) || "9").localeCompare(seatOf(b.hostname) || "9"));
+  grid.innerHTML = list.map(card).join("");
+  grid.querySelectorAll(".card").forEach(c => c.onclick = () => select(c.dataset.h));
+
+  const hint = document.getElementById("hint");
+  if (!machines.length) {
+    hint.hidden = false; hint.innerHTML = "ยังไม่มีเครื่องส่งข้อมูลเข้ามา ติดตั้ง agent ที่คอมก่อนนะ · ดูตัวอย่างได้ที่ <a href='?demo' style='color:#8fb4ff'>?demo</a>";
+  } else if (!Object.keys(seatMap).length) {
+    hint.hidden = false; hint.innerHTML = "ตอนนี้จัดเครื่องลงโต๊ะอัตโนมัติ — ตั้งให้ตรงโต๊ะจริงได้ที่ Railway Variables: <code>SEAT_MAP=1=ชื่อเครื่อง,2=ชื่อเครื่อง,3=...,4=...</code>";
+  } else hint.hidden = true;
+}
+
+function select(h) { selected = selected === h ? null : h; renderBubbles(); renderCards(); }
+
 async function refresh() {
   try {
-    const list = await (await fetch("/api/machines")).json();
-    const on = list.filter(m => m.online).length;
-    document.getElementById("sum").textContent = `ออนไลน์ ${on} / ${list.length} เครื่อง · อัปเดต ${new Date().toLocaleTimeString("th-TH")}`;
-    document.getElementById("grid").innerHTML = list.map(card).join("");
-    document.getElementById("empty").hidden = list.length > 0;
+    await load();
+    assignments = seatAssignments();
+    const on = machines.filter(m => m.online).length;
+    document.getElementById("sum").textContent = `ออนไลน์ ${on} / ${machines.length} เครื่อง · อัปเดต ${new Date().toLocaleTimeString("th-TH")}`;
+    renderBubbles(); renderCards();
   } catch {
     document.getElementById("sum").textContent = "ต่อเซิร์ฟเวอร์ไม่ได้";
   }
 }
+
+document.getElementById("demoTag").hidden = !DEMO;
 refresh();
-setInterval(refresh, 5000);
+setInterval(refresh, DEMO ? 2000 : 5000);
+setInterval(render, 150);
+render();
 </script>
 </body>
 </html>

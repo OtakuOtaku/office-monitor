@@ -100,6 +100,16 @@ const server = http.createServer((req, res) => {
     return send(res, 200, list);
   }
 
+  if (req.method === "GET" && url.pathname === "/api/config") {
+    // SEAT_MAP="1=PC-NAME-A,2=PC-NAME-B,3=...,4=..."
+    const seats = {};
+    (process.env.SEAT_MAP || "").split(",").forEach((pair) => {
+      const [seat, host] = pair.split("=").map((s) => (s || "").trim());
+      if (seat && host) seats[seat] = host.toUpperCase();
+    });
+    return send(res, 200, { seats });
+  }
+
   if (req.method === "DELETE" && url.pathname.startsWith("/api/machines/")) {
     machines.delete(decodeURIComponent(url.pathname.split("/").pop()));
     return send(res, 200, { ok: true });
