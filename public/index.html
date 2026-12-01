@@ -1304,7 +1304,7 @@ function taskCard(t) {
   if (canManage(t) && t.status === "review") acts.push(["close", `✅ ตรวจผ่าน ปิดงาน (+${TASK_POINTS[t.priority]})`, "main"], ["sendback", "↩️ ส่งกลับแก้", "warn"]);
   if (canManage(t) && (t.status === "new" || t.status === "doing")) acts.push(["close", "✅ ปิดงาน", ""]);
   if (canManage(t) && t.status === "done") acts.push(["reopen", "🔁 เปิดใหม่", ""]);
-  if (canManage(t)) acts.push(["delete", "🗑 ลบ", "danger"]);
+  if (canManage(t)) acts.push(["edit", "✏️ แก้ไข", ""], ["delete", "🗑 ลบ", "danger"]);
   const canTalk = canManage(t) || mine;
   return `<div class="task st-${t.status}${late ? " late" : ""}" data-id="${t.id}">
     <div class="head">
@@ -1325,6 +1325,7 @@ function taskCard(t) {
 async function taskAction(id, act) {
   const box = document.querySelector(`.task[data-id="${id}"] textarea`);
   const text = box ? box.value.trim() : "";
+  if (act === "edit") return openTaskForm(TASKS.find(t => t.id === id));
   if (act === "delete" && !confirm("ลบงานนี้ทิ้งเลยใช่ไหม?")) return;
   if (act === "comment" && !text) return box && box.focus();
   try { await post(`/api/tasks/${id}/${act}`, { text }); if (box) box.value = ""; }
@@ -1334,24 +1335,33 @@ async function taskAction(id, act) {
 }
 
 const tForm = document.getElementById("newTask");
-document.getElementById("newTaskBtn").onclick = () => {
-  tForm.hidden = !tForm.hidden;
-  if (!tForm.hidden) {
-    tForm.assignee.innerHTML = `<option value="">— สั่งให้ใคร —</option>` + USERS
-      .map(u => `<option value="${esc(u.username)}">${esc(u.name)}${u.seat ? ` (โต๊ะ ${u.seat})` : ""}</option>`).join("");
-    tForm.due.min = TODAY;
-    tForm.title.focus();
-  }
-};
-document.getElementById("cancelTask").onclick = () => { tForm.hidden = true; tForm.reset(); };
+let tEdit = null;                                   // id of the task being edited, null = a new task
+function openTaskForm(t) {
+  tEdit = t ? t.id : null;
+  tForm.reset();
+  document.getElementById("tErr").textContent = "";
+  tForm.assignee.innerHTML = `<option value="">— สั่งให้ใคร —</option>` + USERS
+    .map(u => `<option value="${esc(u.username)}">${esc(u.name)}${u.seat ? ` (โต๊ะ ${u.seat})` : ""}</option>`).join("");
+  tForm.due.min = t ? "" : TODAY;                    // an old task may already be past its date
+  if (t) { tForm.title.value = t.title; tForm.assignee.value = t.assignee; tForm.priority.value = t.priority; tForm.due.value = t.due || ""; tForm.desc.value = t.desc || ""; }
+  tForm.querySelector("button[type=submit]").textContent = t ? "💾 บันทึกการแก้ไข" : "สั่งงาน";
+  tForm.hidden = false;
+  tForm.scrollIntoView({ block: "start", behavior: "smooth" });
+  tForm.title.focus();
+}
+document.getElementById("newTaskBtn").onclick = () => tForm.hidden || tEdit ? openTaskForm(null) : (tForm.hidden = true);
+document.getElementById("cancelTask").onclick = () => { tForm.hidden = true; tForm.reset(); tEdit = null; };
 tForm.onsubmit = async e => {
   e.preventDefault();
   const err = document.getElementById("tErr"); err.textContent = "";
   if (!tForm.assignee.value) { err.textContent = "เลือกคนรับงานก่อน"; return; }
+  const body = { title: tForm.title.value, assignee: tForm.assignee.value, priority: tForm.priority.value, due: tForm.due.value, desc: tForm.desc.value };
   try {
-    await post("/api/tasks", { title: tForm.title.value, assignee: tForm.assignee.value, priority: tForm.priority.value, due: tForm.due.value, desc: tForm.desc.value });
-    tForm.reset(); tForm.hidden = true; tFilter = "given";
-  } catch (x) { err.textContent = "สั่งงานไม่สำเร็จ: " + x.message; return; }
+    if (tEdit) await post(`/api/tasks/${tEdit}/edit`, body);
+    else { await post("/api/tasks", body); tFilter = "given"; }
+    tForm.reset(); tForm.hidden = true; tEdit = null;
+  } catch (x) { err.textContent = (tEdit ? "แก้ไขไม่สำเร็จ: " : "สั่งงานไม่สำเร็จ: ") + x.message; return; }
+  document.getElementById("tlist").dataset.html = "";
   await sync();
 };
 

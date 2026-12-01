@@ -560,6 +560,34 @@ const server = http.createServer((req, res) => {
       send(res, 200, t);
     });
   }
+  // edit a task after it was given: only the admin who manages it (same rule as close/delete)
+  const te = p.match(/^\/api\/tasks\/(\d+)\/edit$/);
+  if (POST && te) {
+    return readJson(req, 8192, (err, b) => {
+      const t = tasks.find((x) => x.id === Number(te[1]));
+      if (!t) return send(res, 404, { error: "ไม่พบงาน" });
+      if (!canManage(t, me)) return send(res, 403, { error: "แก้ได้เฉพาะคนที่สั่งงานนี้" });
+      const title = str(b.title, 120), assignee = String(b.assignee || "");
+      const due = /^\d{4}-\d{2}-\d{2}$/.test(String(b.due || "")) ? String(b.due) : "";
+      if (!title || !findUser(assignee)) return send(res, 400, { error: "ต้องมีชื่องานและคนรับงาน" });
+      const priority = b.priority === "urgent" ? "urgent" : "normal", desc = str(b.desc, 2000);
+      const changes = [];
+      if (title !== t.title) changes.push(`ชื่อ "${t.title}" → "${title}"`);
+      if (assignee !== t.assignee) changes.push(`คนรับ ${nameOf(t.assignee)} → ${nameOf(assignee)}`);
+      if (due !== t.due) changes.push(`กำหนดส่ง ${due ? thaiDate(due) : "ไม่กำหนด"}`);
+      if (priority !== t.priority) changes.push(priority === "urgent" ? "🔥 ด่วน" : "ปกติ");
+      if (desc !== t.desc) changes.push("รายละเอียด");
+      if (!changes.length) return send(res, 200, t);
+      const oldAssignee = t.assignee;
+      Object.assign(t, { title, assignee, due, priority, desc, updated: Date.now() });
+      if (assignee !== oldAssignee && t.status === "doing") t.status = "new";   // the new person has to accept it
+      saveTasks();
+      addLog({ user: me.username, kind: "task", to: [...new Set([oldAssignee, assignee, t.by])], text: `✏️ แก้งาน "${t.title}": ${changes.join(", ")}` });
+      const payload = (ttl) => ({ title: ttl, body: t.title + (due ? ` · ส่ง ${thaiDate(due)}` : ""), url: "/?tab=tasks&task=" + t.id, tag: "task-" + t.id });
+      if (assignee !== me.username) pushTo([assignee], ["task"], payload(assignee !== oldAssignee ? `📋 งานใหม่จาก ${me.name}` : `✏️ ${me.name} แก้ไขงาน`));
+      send(res, 200, t);
+    });
+  }
   const tm = p.match(/^\/api\/tasks\/(\d+)\/(accept|submit|close|sendback|reopen|delete|comment)$/);
   if (POST && tm) {
     return readJson(req, 4096, (err, b) => {
